@@ -45,6 +45,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/merchant/{merchantId}",
                         "/api/merchant/{merchantId}/category",
                         "/api/merchant/auth/**",
+                        "/api/merchant/manage/login",
                         // 商品相关（公开）
                         "/api/goods/list",
                         "/api/goods/{goodsId}",

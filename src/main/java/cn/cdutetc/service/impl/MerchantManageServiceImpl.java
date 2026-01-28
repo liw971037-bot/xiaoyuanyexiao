@@ -52,9 +52,9 @@ public class MerchantManageServiceImpl implements MerchantManageService {
     
     @Override
     public MerchantLoginVO login(MerchantLoginDTO dto) {
-        // 查询商家
+        // 查询商家 - 使用 account 字段
         LambdaQueryWrapper<Merchant> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Merchant::getPhone, dto.getAccount());
+        wrapper.eq(Merchant::getAccount, dto.getAccount());
         Merchant merchant = merchantMapper.selectOne(wrapper);
         
         if (merchant == null) {
@@ -65,6 +65,11 @@ public class MerchantManageServiceImpl implements MerchantManageService {
         String encryptedPassword = Md5Util.encrypt(dto.getPassword());
         if (!encryptedPassword.equals(merchant.getPassword())) {
             throw new BusinessException("账号或密码错误");
+        }
+        
+        // 检查商家状态
+        if (merchant.getStatus() != 1) {
+            throw new BusinessException("商家账号未激活或已被禁用");
         }
         
         // 生成token
