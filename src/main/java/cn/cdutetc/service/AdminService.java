@@ -1,0 +1,184 @@
+package cn.cdutetc.service;
+
+import cn.cdutetc.dto.AdminLoginDTO;
+import cn.cdutetc.vo.AdminLoginVO;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 管理员服务接口
+ */
+public interface AdminService {
+    
+    /**
+     * 管理员登录
+     */
+    AdminLoginVO login(AdminLoginDTO dto);
+    
+    /**
+     * 获取统计概览
+     */
+    Map<String, Object> getStatisticsOverview();
+    
+    /**
+     * 获取热门商家
+     */
+    List<Map<String, Object>> getTopMerchants();
+    
+    /**
+     * 获取订单趋势
+     */
+    List<Map<String, Object>> getOrderTrend();
+    
+    /**
+     * 获取营收趋势
+     */
+    List<Map<String, Object>> getRevenueTrend();
+    
+    /**
+     * 获取用户增长
+     */
+    List<Map<String, Object>> getUserGrowth();
+    
+    /**
+     * 获取订单状态分布
+     */
+    List<Map<String, Object>> getOrderStatus();
+    
+    /**
+     * 获取用户列表
+     */
+    Map<String, Object> getUserList(String name, String phone, Integer status, Integer page, Integer size);
+    
+    /**
+     * 获取用户详情
+     */
+    Map<String, Object> getUserDetail(Long userId);
+    
+    /**
+     * 更新用户状态
+     */
+    void updateUserStatus(Map<String, Object> params);
+    
+    /**
+     * 获取商家列表
+     */
+    Map<String, Object> getMerchantList(String name, String phone, Integer status, Integer page, Integer size);
+    
+    /**
+     * 获取商家详情
+     */
+    Map<String, Object> getMerchantDetail(Long merchantId);
+    
+    /**
+     * 禁用商家
+     */
+    void disableMerchant(Long id);
+    
+    /**
+     * 启用商家
+     */
+    void enableMerchant(Long id);
+    
+    /**
+     * 获取骑手列表
+     */
+    Map<String, Object> getRiderList(String name, String phone, Integer status, Integer page, Integer size);
+    
+    /**
+     * 获取骑手详情
+     */
+    Map<String, Object> getRiderDetail(Long riderId);
+    
+    /**
+     * 获取骑手提现记录
+     */
+    List<Map<String, Object>> getRiderWithdrawList(Long riderId);
+    
+    /**
+     * 更新骑手状态
+     */
+    void updateRiderStatus(Map<String, Object> params);
+    
+    /**
+     * 通过提现申请
+     */
+    void approveWithdraw(Long id);
+    
+    /**
+     * 拒绝提现申请
+     */
+    void rejectWithdraw(Long id, String remark);
+    
+    /**
+     * 获取订单列表
+     */
+    Map<String, Object> getOrderList(Integer status, String orderNo, String userName, String merchantName, String startDate, String endDate, Integer page, Integer size);
+    
+    /**
+     * 获取订单详情
+     */
+    Map<String, Object> getOrderDetail(Long orderId);
+    
+    /**
+     * 获取基础设置
+     */
+    Map<String, Object> getBasicSettings();
+    
+    /**
+     * 保存基础设置
+     */
+    void saveBasicSettings(Map<String, Object> params);
+    
+    /**
+     * 获取公告列表
+     */
+    List<Map<String, Object>> getNoticeList();
+    
+    /**
+     * 添加公告
+     */
+    void addNotice(Map<String, Object> params);
+    
+    /**
+     * 更新公告
+     */
+    void updateNotice(Map<String, Object> params);
+    
+    /**
+     * 删除公告
+     */
+    void deleteNotice(Long id);
+    
+    /**
+     * 更新公告状态
+     */
+    void updateNoticeStatus(Map<String, Object> params);
+    
+    /**
+     * 获取轮播图列表
+     */
+    List<Map<String, Object>> getBannerList();
+    
+    /**
+     * 添加轮播图
+     */
+    void addBanner(Map<String, Object> params);
+    
+    /**
+     * 更新轮播图
+     */
+    void updateBanner(Map<String, Object> params);
+    
+    /**
+     * 删除轮播图
+     */
+    void deleteBanner(Long id);
+    
+    /**
+     * 更新轮播图状态
+     */
+    void updateBannerStatus(Map<String, Object> params);
+}
+

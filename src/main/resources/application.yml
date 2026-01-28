@@ -1,0 +1,40 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: yexiaodinggou
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/campus_night_snack?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 开发时可改为 org.apache.ibatis.logging.stdout.StdOutImpl 看 SQL
+    # log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: cn.cdutetc.entity
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+# JWT 配置（与 JwtUtil 中默认值一致时可省略，此处仅作说明）
+jwt:
+  secret: campus-night-snack-secret-key-2024-please-change-in-production
+  expire-hours: 72

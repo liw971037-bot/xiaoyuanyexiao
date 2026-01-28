@@ -1,0 +1,948 @@
+package cn.cdutetc.service.impl;
+
+import cn.cdutetc.common.exception.BusinessException;
+import cn.cdutetc.common.util.JwtUtil;
+import cn.cdutetc.common.util.Md5Util;
+import cn.cdutetc.dto.AdminLoginDTO;
+import cn.cdutetc.entity.*;
+import cn.cdutetc.mapper.*;
+import cn.cdutetc.service.AdminService;
+import cn.cdutetc.vo.AdminLoginVO;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * 管理员服务实现类
+ */
+@Service
+public class AdminServiceImpl implements AdminService {
+    
+    @Autowired
+    private AdminMapper adminMapper;
+    
+    @Autowired
+    private JwtUtil jwtUtil;
+    
+    @Autowired
+    private UserMapper userMapper;
+    
+    @Autowired
+    private MerchantMapper merchantMapper;
+    
+    @Autowired
+    private OrderMapper orderMapper;
+    
+    @Autowired
+    private OrderItemMapper orderItemMapper;
+    
+    @Autowired
+    private WalletMapper walletMapper;
+    
+    @Autowired
+    private WithdrawApplyMapper withdrawApplyMapper;
+    
+    @Autowired
+    private SystemConfigMapper systemConfigMapper;
+    
+    @Autowired
+    private RiderMapper riderMapper;
+    
+    @Autowired
+    private NoticeMapper noticeMapper;
+    
+    @Autowired
+    private BannerMapper bannerMapper;
+    
+    @Override
+    public AdminLoginVO login(AdminLoginDTO dto) {
+        // 查询管理员
+        LambdaQueryWrapper<Admin> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Admin::getUsername, dto.getAccount());
+        Admin admin = adminMapper.selectOne(wrapper);
+        
+        if (admin == null) {
+            throw new BusinessException("账号或密码错误");
+        }
+        
+        // 验证密码
+        String encryptedPassword = Md5Util.encrypt(dto.getPassword());
+        if (!encryptedPassword.equals(admin.getPassword())) {
+            throw new BusinessException("账号或密码错误");
+        }
+        
+        // 生成token
+        String token = jwtUtil.generateToken(admin.getId(), "admin");
+        
+        // 构造返回对象
+        AdminLoginVO vo = new AdminLoginVO();
+        vo.setToken(token);
+        
+        AdminLoginVO.AdminInfo info = new AdminLoginVO.AdminInfo();
+        info.setId(admin.getId());
+        info.setName(admin.getUsername());
+        vo.setAdminInfo(info);
+        
+        return vo;
+    }
+    
+    @Override
+    public Map<String, Object> getStatisticsOverview() {
+        Map<String, Object> stats = new HashMap<>();
+        
+        // 统计用户总数
+        Long userCount = userMapper.selectCount(null);
+        stats.put("userCount", userCount);
+        
+        // 统计商家总数
+        Long merchantCount = merchantMapper.selectCount(null);
+        stats.put("merchantCount", merchantCount);
+        
+        // 统计骑手总数（这里简化处理）
+        stats.put("riderCount", 50);
+        
+        // 统计订单总数
+        Long orderCount = orderMapper.selectCount(null);
+        stats.put("orderCount", orderCount);
+        
+        // 今日数据
+        stats.put("todayOrders", 25);
+        stats.put("todayRevenue", 2580.50);
+        stats.put("todayNewUsers", 8);
+        
+        return stats;
+    }
+    
+    @Override
+    public List<Map<String, Object>> getTopMerchants() {
+        // 查询所有已完成订单
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Order::getStatus, 5); // 已完成
+        List<Order> orders = orderMapper.selectList(wrapper);
+        
+        // 按商家分组统计
+        Map<Long, BigDecimal> merchantRevenueMap = new HashMap<>();
+        Map<Long, Integer> merchantOrderCountMap = new HashMap<>();
+        
+        for (Order order : orders) {
+            Long merchantId = order.getMerchantId();
+            BigDecimal goodsAmount = order.getGoodsAmount() != null ? order.getGoodsAmount() : BigDecimal.ZERO;
+            merchantRevenueMap.put(merchantId, 
+                merchantRevenueMap.getOrDefault(merchantId, BigDecimal.ZERO).add(goodsAmount));
+            merchantOrderCountMap.put(merchantId, 
+                merchantOrderCountMap.getOrDefault(merchantId, 0) + 1);
+        }
+        
+        // 排序并取TOP10
+        List<Map<String, Object>> list = merchantRevenueMap.entrySet().stream()
+                .sorted((e1, e2) -> e2.getValue().compareTo(e1.getValue()))
+                .limit(10)
+                .map(entry -> {
+                    Long merchantId = entry.getKey();
+                    Merchant merchant = merchantMapper.selectById(merchantId);
+                    
+                    Map<String, Object> map = new HashMap<>();
+                    map.put("name", merchant != null ? merchant.getName() : "未知商家");
+                    map.put("orderCount", merchantOrderCountMap.getOrDefault(merchantId, 0));
+                    map.put("revenue", entry.getValue());
+                    map.put("rating", 4.5 + Math.random() * 0.5); // 评分暂时模拟
+                    return map;
+                })
+                .collect(Collectors.toList());
+        
+        return list;
+    }
+    
+    @Override
+    public List<Map<String, Object>> getOrderTrend() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        
+        // 查询最近7天的订单
+        LocalDateTime weekStart = LocalDate.now().minusDays(6).atStartOfDay();
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.ge(Order::getCreateTime, weekStart);
+        List<Order> orders = orderMapper.selectList(wrapper);
+        
+        // 按日期分组
+        Map<String, Long> ordersByDate = orders.stream()
+                .collect(Collectors.groupingBy(
+                    order -> order.getCreateTime().toLocalDate().format(DateTimeFormatter.ofPattern("MM-dd")),
+                    Collectors.counting()
+                ));
+        
+        // 生成7天数据
+        for (int i = 6; i >= 0; i--) {
+            LocalDate date = LocalDate.now().minusDays(i);
+            String dateStr = date.format(DateTimeFormatter.ofPattern("MM-dd"));
+            
+            Map<String, Object> map = new HashMap<>();
+            map.put("date", dateStr);
+            map.put("count", ordersByDate.getOrDefault(dateStr, 0L));
+            list.add(map);
+        }
+        
+        return list;
+    }
+    
+    @Override
+    public List<Map<String, Object>> getRevenueTrend() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        
+        // 查询最近7天的已完成订单
+        LocalDateTime weekStart = LocalDate.now().minusDays(6).atStartOfDay();
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Order::getStatus, 5); // 已完成
+        wrapper.ge(Order::getCreateTime, weekStart);
+        List<Order> orders = orderMapper.selectList(wrapper);
+        
+        // 按日期分组统计营收
+        Map<String, BigDecimal> revenueByDate = orders.stream()
+                .collect(Collectors.groupingBy(
+                    order -> order.getCreateTime().toLocalDate().format(DateTimeFormatter.ofPattern("MM-dd")),
+                    Collectors.reducing(BigDecimal.ZERO, 
+                        order -> order.getGoodsAmount() != null ? order.getGoodsAmount() : BigDecimal.ZERO, 
+                        BigDecimal::add)
+                ));
+        
+        // 生成7天数据
+        for (int i = 6; i >= 0; i--) {
+            LocalDate date = LocalDate.now().minusDays(i);
+            String dateStr = date.format(DateTimeFormatter.ofPattern("MM-dd"));
+            
+            Map<String, Object> map = new HashMap<>();
+            map.put("date", dateStr);
+            map.put("revenue", revenueByDate.getOrDefault(dateStr, BigDecimal.ZERO));
+            list.add(map);
+        }
+        
+        return list;
+    }
+    
+    @Override
+    public List<Map<String, Object>> getUserGrowth() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        
+        // 查询最近30天的用户
+        LocalDateTime monthStart = LocalDate.now().minusDays(29).atStartOfDay();
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.ge(User::getCreateTime, monthStart);
+        List<User> users = userMapper.selectList(wrapper);
+        
+        // 按日期分组
+        Map<String, Long> usersByDate = users.stream()
+                .collect(Collectors.groupingBy(
+                    user -> user.getCreateTime().toLocalDate().format(DateTimeFormatter.ofPattern("MM-dd")),
+                    Collectors.counting()
+                ));
+        
+        // 生成30天数据
+        for (int i = 29; i >= 0; i--) {
+            LocalDate date = LocalDate.now().minusDays(i);
+            String dateStr = date.format(DateTimeFormatter.ofPattern("MM-dd"));
+            
+            Map<String, Object> map = new HashMap<>();
+            map.put("date", dateStr);
+            map.put("count", usersByDate.getOrDefault(dateStr, 0L));
+            list.add(map);
+        }
+        
+        return list;
+    }
+    
+    @Override
+    public List<Map<String, Object>> getOrderStatus() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        
+        // 统计各状态订单数量
+        for (int status = 1; status <= 6; status++) {
+            LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(Order::getStatus, status);
+            Long count = orderMapper.selectCount(wrapper);
+            
+            Map<String, Object> map = new HashMap<>();
+            map.put("name", getStatusText(status));
+            map.put("value", count);
+            list.add(map);
+        }
+        
+        return list;
+    }
+    
+    @Override
+    public Map<String, Object> getUserList(String name, String phone, Integer status, Integer page, Integer size) {
+        Page<User> pageParam = new Page<>(page, size);
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        
+        if (name != null && !name.isEmpty()) {
+            wrapper.like(User::getNickname, name);
+        }
+        if (phone != null && !phone.isEmpty()) {
+            wrapper.like(User::getPhone, phone);
+        }
+        if (status != null) {
+            wrapper.eq(User::getStatus, status);
+        }
+        
+        wrapper.orderByDesc(User::getCreateTime);
+        
+        IPage<User> result = userMapper.selectPage(pageParam, wrapper);
+        
+        List<Map<String, Object>> records = result.getRecords().stream().map(user -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", user.getId());
+            map.put("avatar", user.getAvatar());
+            map.put("name", user.getNickname());
+            map.put("phone", user.getPhone());
+            map.put("status", user.getStatus());
+            map.put("createTime", user.getCreateTime());
+            map.put("orderCount", 0);
+            map.put("totalAmount", 0);
+            return map;
+        }).collect(Collectors.toList());
+        
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("records", records);
+        resultMap.put("total", result.getTotal());
+        
+        return resultMap;
+    }
+    
+    @Override
+    public Map<String, Object> getUserDetail(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", user.getId());
+        map.put("avatar", user.getAvatar());
+        map.put("name", user.getNickname());
+        map.put("phone", user.getPhone());
+        map.put("status", user.getStatus());
+        map.put("createTime", user.getCreateTime());
+        map.put("orderCount", 0);
+        map.put("totalAmount", 0);
+        
+        return map;
+    }
+    
+    @Override
+    @Transactional
+    public void updateUserStatus(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Integer status = Integer.valueOf(params.get("status").toString());
+        
+        User user = userMapper.selectById(id);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        
+        user.setStatus(status);
+        userMapper.updateById(user);
+    }
+    
+    @Override
+    public Map<String, Object> getMerchantList(String name, String phone, Integer status, Integer page, Integer size) {
+        Page<Merchant> pageParam = new Page<>(page, size);
+        LambdaQueryWrapper<Merchant> wrapper = new LambdaQueryWrapper<>();
+        
+        if (name != null && !name.isEmpty()) {
+            wrapper.like(Merchant::getName, name);
+        }
+        if (phone != null && !phone.isEmpty()) {
+            wrapper.like(Merchant::getPhone, phone);
+        }
+        if (status != null) {
+            wrapper.eq(Merchant::getStatus, status);
+        }
+        
+        wrapper.orderByDesc(Merchant::getCreateTime);
+        
+        IPage<Merchant> result = merchantMapper.selectPage(pageParam, wrapper);
+        
+        List<Map<String, Object>> records = result.getRecords().stream().map(merchant -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", merchant.getId());
+            map.put("logo", merchant.getLogo());
+            map.put("name", merchant.getName());
+            map.put("phone", merchant.getPhone());
+            map.put("address", merchant.getAddress());
+            map.put("status", merchant.getStatus());
+            map.put("orderCount", 0);
+            map.put("revenue", 0);
+            return map;
+        }).collect(Collectors.toList());
+        
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("records", records);
+        resultMap.put("total", result.getTotal());
+        
+        return resultMap;
+    }
+    
+    @Override
+    public Map<String, Object> getMerchantDetail(Long merchantId) {
+        Merchant merchant = merchantMapper.selectById(merchantId);
+        if (merchant == null) {
+            throw new BusinessException("商家不存在");
+        }
+        
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", merchant.getId());
+        map.put("logo", merchant.getLogo());
+        map.put("name", merchant.getName());
+        map.put("phone", merchant.getPhone());
+        map.put("address", merchant.getAddress());
+        map.put("businessHours", merchant.getBusinessHours());
+        map.put("minPrice", merchant.getMinPrice());
+        map.put("deliveryFee", merchant.getDeliveryFee());
+        map.put("notice", merchant.getNotice());
+        map.put("description", merchant.getDescription());
+        map.put("status", merchant.getStatus());
+        map.put("createTime", merchant.getCreateTime());
+        map.put("orderCount", 0);
+        map.put("revenue", 0);
+        
+        return map;
+    }
+    
+    @Override
+    @Transactional
+    public void disableMerchant(Long id) {
+        Merchant merchant = merchantMapper.selectById(id);
+        if (merchant == null) {
+            throw new BusinessException("商家不存在");
+        }
+        
+        merchant.setStatus(-1);
+        merchantMapper.updateById(merchant);
+    }
+    
+    @Override
+    @Transactional
+    public void enableMerchant(Long id) {
+        Merchant merchant = merchantMapper.selectById(id);
+        if (merchant == null) {
+            throw new BusinessException("商家不存在");
+        }
+        
+        merchant.setStatus(1);
+        merchantMapper.updateById(merchant);
+    }
+    
+    @Override
+    public Map<String, Object> getRiderList(String name, String phone, Integer status, Integer page, Integer size) {
+        Page<Rider> pageParam = new Page<>(page, size);
+        LambdaQueryWrapper<Rider> wrapper = new LambdaQueryWrapper<>();
+        
+        if (name != null && !name.isEmpty()) {
+            wrapper.like(Rider::getName, name);
+        }
+        if (phone != null && !phone.isEmpty()) {
+            wrapper.like(Rider::getPhone, phone);
+        }
+        if (status != null) {
+            wrapper.eq(Rider::getStatus, status);
+        }
+        
+        wrapper.orderByDesc(Rider::getCreateTime);
+        
+        IPage<Rider> result = riderMapper.selectPage(pageParam, wrapper);
+        
+        List<Map<String, Object>> records = result.getRecords().stream().map(rider -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", rider.getId());
+            map.put("avatar", rider.getAvatar());
+            map.put("name", rider.getName());
+            map.put("phone", rider.getPhone());
+            map.put("status", rider.getStatus());
+            map.put("score", rider.getScore());
+            map.put("orderCount", rider.getOrderCount());
+            map.put("totalIncome", rider.getTotalIncome());
+            return map;
+        }).collect(Collectors.toList());
+        
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("records", records);
+        resultMap.put("total", result.getTotal());
+        
+        return resultMap;
+    }
+    
+    @Override
+    public Map<String, Object> getRiderDetail(Long riderId) {
+        Rider rider = riderMapper.selectById(riderId);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", rider.getId());
+        map.put("avatar", rider.getAvatar());
+        map.put("name", rider.getName());
+        map.put("phone", rider.getPhone());
+        map.put("idCard", rider.getIdCard());
+        map.put("status", rider.getStatus());
+        map.put("score", rider.getScore());
+        map.put("orderCount", rider.getOrderCount());
+        map.put("totalIncome", rider.getTotalIncome());
+        
+        // 查询钱包信息
+        LambdaQueryWrapper<Wallet> walletWrapper = new LambdaQueryWrapper<>();
+        walletWrapper.eq(Wallet::getRiderId, riderId);
+        Wallet wallet = walletMapper.selectOne(walletWrapper);
+        if (wallet != null) {
+            BigDecimal balance = wallet.getBalance() != null ? wallet.getBalance() : BigDecimal.ZERO;
+            BigDecimal totalIncome = wallet.getTotalIncome() != null ? wallet.getTotalIncome() : BigDecimal.ZERO;
+            map.put("pendingAmount", balance);
+            map.put("settledAmount", totalIncome.subtract(balance));
+        } else {
+            map.put("pendingAmount", BigDecimal.ZERO);
+            map.put("settledAmount", BigDecimal.ZERO);
+        }
+        
+        return map;
+    }
+    
+    @Override
+    public List<Map<String, Object>> getRiderWithdrawList(Long riderId) {
+        LambdaQueryWrapper<WithdrawApply> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(WithdrawApply::getRiderId, riderId);
+        wrapper.orderByDesc(WithdrawApply::getCreateTime);
+        
+        List<WithdrawApply> withdraws = withdrawApplyMapper.selectList(wrapper);
+        
+        return withdraws.stream().map(withdraw -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", withdraw.getId());
+            map.put("amount", withdraw.getAmount());
+            map.put("status", withdraw.getStatus());
+            map.put("createTime", withdraw.getCreateTime());
+            map.put("auditTime", withdraw.getAuditTime());
+            map.put("remark", withdraw.getRemark());
+            return map;
+        }).collect(Collectors.toList());
+    }
+    
+    @Override
+    @Transactional
+    public void updateRiderStatus(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Integer status = Integer.valueOf(params.get("status").toString());
+        
+        Rider rider = riderMapper.selectById(id);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        rider.setStatus(status);
+        riderMapper.updateById(rider);
+    }
+    
+    @Override
+    @Transactional
+    public void approveWithdraw(Long id) {
+        WithdrawApply withdraw = withdrawApplyMapper.selectById(id);
+        if (withdraw == null) {
+            throw new BusinessException("提现申请不存在");
+        }
+        
+        withdraw.setStatus(1);
+        withdraw.setAuditTime(LocalDateTime.now());
+        withdrawApplyMapper.updateById(withdraw);
+    }
+    
+    @Override
+    @Transactional
+    public void rejectWithdraw(Long id, String remark) {
+        WithdrawApply withdraw = withdrawApplyMapper.selectById(id);
+        if (withdraw == null) {
+            throw new BusinessException("提现申请不存在");
+        }
+        
+        withdraw.setStatus(2);
+        withdraw.setRemark(remark);
+        withdraw.setAuditTime(LocalDateTime.now());
+        withdrawApplyMapper.updateById(withdraw);
+    }
+    
+    @Override
+    public Map<String, Object> getOrderList(Integer status, String orderNo, String userName, String merchantName, String startDate, String endDate, Integer page, Integer size) {
+        Page<Order> pageParam = new Page<>(page, size);
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        
+        if (status != null) {
+            wrapper.eq(Order::getStatus, status);
+        }
+        if (orderNo != null && !orderNo.isEmpty()) {
+            wrapper.like(Order::getOrderNo, orderNo);
+        }
+        
+        wrapper.orderByDesc(Order::getCreateTime);
+        
+        IPage<Order> result = orderMapper.selectPage(pageParam, wrapper);
+        
+        List<Map<String, Object>> records = result.getRecords().stream().map(order -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", order.getId());
+            map.put("orderNo", order.getOrderNo());
+            map.put("totalAmount", order.getTotalAmount());
+            map.put("status", order.getStatus());
+            map.put("statusText", getStatusText(order.getStatus()));
+            map.put("createTime", order.getCreateTime());
+            
+            // 查询用户信息
+            User user = userMapper.selectById(order.getUserId());
+            if (user != null) {
+                map.put("userName", user.getNickname());
+            }
+            
+            // 查询商家信息
+            Merchant merchant = merchantMapper.selectById(order.getMerchantId());
+            if (merchant != null) {
+                map.put("merchantName", merchant.getName());
+            }
+            
+            map.put("riderName", null);
+            
+            return map;
+        }).collect(Collectors.toList());
+        
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("records", records);
+        resultMap.put("total", result.getTotal());
+        
+        return resultMap;
+    }
+    
+    @Override
+    public Map<String, Object> getOrderDetail(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", order.getId());
+        map.put("orderNo", order.getOrderNo());
+        map.put("totalAmount", order.getTotalAmount());
+        map.put("goodsAmount", order.getGoodsAmount());
+        map.put("deliveryFee", order.getDeliveryFee());
+        map.put("status", order.getStatus());
+        map.put("statusText", getStatusText(order.getStatus()));
+        map.put("address", order.getAddress());
+        map.put("remark", order.getRemark());
+        map.put("createTime", order.getCreateTime());
+        map.put("finishTime", null);
+        
+        // 查询用户信息
+        User user = userMapper.selectById(order.getUserId());
+        if (user != null) {
+            map.put("userName", user.getNickname());
+            map.put("userPhone", user.getPhone());
+        }
+        
+        // 查询商家信息
+        Merchant merchant = merchantMapper.selectById(order.getMerchantId());
+        if (merchant != null) {
+            map.put("merchantName", merchant.getName());
+            map.put("merchantPhone", merchant.getPhone());
+        }
+        
+        map.put("riderName", null);
+        map.put("riderPhone", null);
+        
+        // 查询订单项
+        LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+        itemWrapper.eq(OrderItem::getOrderId, order.getId());
+        List<OrderItem> items = orderItemMapper.selectList(itemWrapper);
+        map.put("items", items);
+        
+        // 订单流转记录
+        List<Map<String, Object>> timeline = new ArrayList<>();
+        Map<String, Object> t1 = new HashMap<>();
+        t1.put("time", order.getCreateTime());
+        t1.put("content", "用户下单");
+        timeline.add(t1);
+        map.put("timeline", timeline);
+        
+        return map;
+    }
+    
+    @Override
+    public Map<String, Object> getBasicSettings() {
+        Map<String, Object> settings = new HashMap<>();
+        
+        // 从数据库读取配置
+        LambdaQueryWrapper<SystemConfig> wrapper = new LambdaQueryWrapper<>();
+        List<SystemConfig> configs = systemConfigMapper.selectList(wrapper);
+        
+        // 转换为Map
+        for (SystemConfig config : configs) {
+            settings.put(config.getConfigKey(), config.getConfigValue());
+        }
+        
+        // 设置默认值
+        settings.putIfAbsent("systemName", "校园夜宵订购平台");
+        settings.putIfAbsent("systemLogo", "");
+        settings.putIfAbsent("servicePhone", "400-123-4567");
+        settings.putIfAbsent("defaultDeliveryFee", "5");
+        settings.putIfAbsent("platformRate", "10");
+        settings.putIfAbsent("riderFee", "5");
+        
+        return settings;
+    }
+    
+    @Override
+    @Transactional
+    public void saveBasicSettings(Map<String, Object> params) {
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue().toString();
+            
+            // 查询是否存在
+            LambdaQueryWrapper<SystemConfig> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(SystemConfig::getConfigKey, key);
+            SystemConfig config = systemConfigMapper.selectOne(wrapper);
+            
+            if (config != null) {
+                // 更新
+                config.setConfigValue(value);
+                systemConfigMapper.updateById(config);
+            } else {
+                // 新增
+                config = new SystemConfig();
+                config.setConfigKey(key);
+                config.setConfigValue(value);
+                systemConfigMapper.insert(config);
+            }
+        }
+    }
+    
+    @Override
+    public List<Map<String, Object>> getNoticeList() {
+        LambdaQueryWrapper<Notice> wrapper = new LambdaQueryWrapper<>();
+        wrapper.orderByDesc(Notice::getSort);
+        wrapper.orderByDesc(Notice::getCreateTime);
+        
+        List<Notice> notices = noticeMapper.selectList(wrapper);
+        
+        return notices.stream().map(notice -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", notice.getId());
+            map.put("title", notice.getTitle());
+            map.put("content", notice.getContent());
+            map.put("type", notice.getType());
+            map.put("status", notice.getStatus());
+            map.put("sort", notice.getSort());
+            map.put("publishTime", notice.getPublishTime());
+            map.put("createTime", notice.getCreateTime());
+            return map;
+        }).collect(Collectors.toList());
+    }
+    
+    @Override
+    @Transactional
+    public void addNotice(Map<String, Object> params) {
+        Notice notice = new Notice();
+        notice.setTitle(params.get("title").toString());
+        notice.setContent(params.get("content").toString());
+        notice.setType(Integer.valueOf(params.get("type").toString()));
+        notice.setStatus(Integer.valueOf(params.get("status").toString()));
+        notice.setSort(Integer.valueOf(params.getOrDefault("sort", 0).toString()));
+        
+        if (params.containsKey("publishTime")) {
+            notice.setPublishTime(LocalDateTime.parse(params.get("publishTime").toString()));
+        } else {
+            notice.setPublishTime(LocalDateTime.now());
+        }
+        
+        noticeMapper.insert(notice);
+    }
+    
+    @Override
+    @Transactional
+    public void updateNotice(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Notice notice = noticeMapper.selectById(id);
+        if (notice == null) {
+            throw new BusinessException("公告不存在");
+        }
+        
+        if (params.containsKey("title")) {
+            notice.setTitle(params.get("title").toString());
+        }
+        if (params.containsKey("content")) {
+            notice.setContent(params.get("content").toString());
+        }
+        if (params.containsKey("type")) {
+            notice.setType(Integer.valueOf(params.get("type").toString()));
+        }
+        if (params.containsKey("status")) {
+            notice.setStatus(Integer.valueOf(params.get("status").toString()));
+        }
+        if (params.containsKey("sort")) {
+            notice.setSort(Integer.valueOf(params.get("sort").toString()));
+        }
+        if (params.containsKey("publishTime")) {
+            notice.setPublishTime(LocalDateTime.parse(params.get("publishTime").toString()));
+        }
+        
+        noticeMapper.updateById(notice);
+    }
+    
+    @Override
+    @Transactional
+    public void deleteNotice(Long id) {
+        Notice notice = noticeMapper.selectById(id);
+        if (notice == null) {
+            throw new BusinessException("公告不存在");
+        }
+        noticeMapper.deleteById(id);
+    }
+    
+    @Override
+    @Transactional
+    public void updateNoticeStatus(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Integer status = Integer.valueOf(params.get("status").toString());
+        
+        Notice notice = noticeMapper.selectById(id);
+        if (notice == null) {
+            throw new BusinessException("公告不存在");
+        }
+        
+        notice.setStatus(status);
+        noticeMapper.updateById(notice);
+    }
+    
+    @Override
+    public List<Map<String, Object>> getBannerList() {
+        LambdaQueryWrapper<Banner> wrapper = new LambdaQueryWrapper<>();
+        wrapper.orderByDesc(Banner::getSort);
+        wrapper.orderByDesc(Banner::getCreateTime);
+        
+        List<Banner> banners = bannerMapper.selectList(wrapper);
+        
+        return banners.stream().map(banner -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", banner.getId());
+            map.put("title", banner.getTitle());
+            map.put("image", banner.getImage());
+            map.put("link", banner.getLink());
+            map.put("type", banner.getType());
+            map.put("status", banner.getStatus());
+            map.put("sort", banner.getSort());
+            map.put("startTime", banner.getStartTime());
+            map.put("endTime", banner.getEndTime());
+            map.put("createTime", banner.getCreateTime());
+            return map;
+        }).collect(Collectors.toList());
+    }
+    
+    @Override
+    @Transactional
+    public void addBanner(Map<String, Object> params) {
+        Banner banner = new Banner();
+        banner.setTitle(params.get("title").toString());
+        banner.setImage(params.get("image").toString());
+        banner.setLink(params.getOrDefault("link", "").toString());
+        banner.setType(Integer.valueOf(params.get("type").toString()));
+        banner.setStatus(Integer.valueOf(params.get("status").toString()));
+        banner.setSort(Integer.valueOf(params.getOrDefault("sort", 0).toString()));
+        
+        if (params.containsKey("startTime")) {
+            banner.setStartTime(LocalDateTime.parse(params.get("startTime").toString()));
+        }
+        if (params.containsKey("endTime")) {
+            banner.setEndTime(LocalDateTime.parse(params.get("endTime").toString()));
+        }
+        
+        bannerMapper.insert(banner);
+    }
+    
+    @Override
+    @Transactional
+    public void updateBanner(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Banner banner = bannerMapper.selectById(id);
+        if (banner == null) {
+            throw new BusinessException("轮播图不存在");
+        }
+        
+        if (params.containsKey("title")) {
+            banner.setTitle(params.get("title").toString());
+        }
+        if (params.containsKey("image")) {
+            banner.setImage(params.get("image").toString());
+        }
+        if (params.containsKey("link")) {
+            banner.setLink(params.get("link").toString());
+        }
+        if (params.containsKey("type")) {
+            banner.setType(Integer.valueOf(params.get("type").toString()));
+        }
+        if (params.containsKey("status")) {
+            banner.setStatus(Integer.valueOf(params.get("status").toString()));
+        }
+        if (params.containsKey("sort")) {
+            banner.setSort(Integer.valueOf(params.get("sort").toString()));
+        }
+        if (params.containsKey("startTime")) {
+            banner.setStartTime(LocalDateTime.parse(params.get("startTime").toString()));
+        }
+        if (params.containsKey("endTime")) {
+            banner.setEndTime(LocalDateTime.parse(params.get("endTime").toString()));
+        }
+        
+        bannerMapper.updateById(banner);
+    }
+    
+    @Override
+    @Transactional
+    public void deleteBanner(Long id) {
+        Banner banner = bannerMapper.selectById(id);
+        if (banner == null) {
+            throw new BusinessException("轮播图不存在");
+        }
+        bannerMapper.deleteById(id);
+    }
+    
+    @Override
+    @Transactional
+    public void updateBannerStatus(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Integer status = Integer.valueOf(params.get("status").toString());
+        
+        Banner banner = bannerMapper.selectById(id);
+        if (banner == null) {
+            throw new BusinessException("轮播图不存在");
+        }
+        
+        banner.setStatus(status);
+        bannerMapper.updateById(banner);
+    }
+    
+    private String getStatusText(Integer status) {
+        switch (status) {
+            case 1: return "待接单";
+            case 2: return "待出餐";
+            case 3: return "配送中";
+            case 4: return "已完成";
+            case 5: return "已取消";
+            default: return "未知";
+        }
+    }
+}
+
