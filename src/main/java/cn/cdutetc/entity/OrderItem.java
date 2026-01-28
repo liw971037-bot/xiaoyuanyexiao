@@ -22,7 +22,6 @@ public class OrderItem {
     private BigDecimal price;
     private Integer quantity;
     private BigDecimal totalPrice;
-    private BigDecimal subtotal;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;

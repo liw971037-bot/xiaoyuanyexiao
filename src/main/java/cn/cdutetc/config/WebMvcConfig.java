@@ -20,9 +20,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
                 .allowedOriginPatterns("*")
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
                 .allowedHeaders("*")
-                .allowCredentials(true);
+                .exposedHeaders("*")
+                .allowCredentials(true)
+                .maxAge(3600);
     }
 
     @Override
@@ -30,17 +32,26 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(jwtInterceptor)
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(
+                        // 健康检查
                         "/api/health",
+                        // 用户登录
                         "/api/user/login",
+                        // 骑手登录和抢单列表
                         "/api/rider/login",
                         "/api/rider/order/grab-list",
+                        // 商家相关（公开）
+                        "/api/merchant/login",
                         "/api/merchant/list",
                         "/api/merchant/{merchantId}",
                         "/api/merchant/{merchantId}/category",
+                        "/api/merchant/auth/**",
+                        // 商品相关（公开）
                         "/api/goods/list",
                         "/api/goods/{goodsId}",
-                        "/api/merchant/auth/**",
+                        // 管理员登录
+                        "/api/admin/login",
                         "/api/admin/auth/**",
+                        // API文档
                         "/doc.html",
                         "/webjars/**",
                         "/swagger-resources/**",

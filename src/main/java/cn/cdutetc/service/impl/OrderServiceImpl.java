@@ -90,12 +90,14 @@ public class OrderServiceImpl implements OrderService {
         order.setMerchantName(merchant.getName());
         order.setMerchantAddress(merchant.getAddress());
         order.setMerchantPhone(merchant.getPhone());
+        order.setAddressId(orderDTO.getAddressId()); // 设置地址ID
         order.setReceiverName(address.getName());
         order.setReceiverPhone(address.getPhone());
         order.setReceiverAddress(address.getAddress());
         order.setGoodsAmount(goodsAmount);
         order.setDeliveryFee(orderDTO.getDeliveryFee());
         order.setTotalAmount(totalAmount);
+        order.setPayAmount(totalAmount); // 设置实付金额（与总金额相同）
         order.setStatus(1); // 待接单
         order.setRemark(orderDTO.getRemark());
         
@@ -112,7 +114,7 @@ public class OrderServiceImpl implements OrderService {
             orderItem.setGoodsImage(goods.getImage());
             orderItem.setPrice(item.getPrice());
             orderItem.setQuantity(item.getQuantity());
-            orderItem.setSubtotal(item.getPrice().multiply(new BigDecimal(item.getQuantity())));
+            orderItem.setTotalPrice(item.getPrice().multiply(new BigDecimal(item.getQuantity())));
             
             orderItemMapper.insert(orderItem);
             
