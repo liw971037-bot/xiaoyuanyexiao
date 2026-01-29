@@ -10,6 +10,8 @@ import io.swagger.annotations.ApiOperation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 /**
  * 用户控制器
  */
@@ -32,6 +34,14 @@ public class UserController {
     @GetMapping("/info")
     public Result<UserInfoVO> getUserInfo(@RequestAttribute("userId") Long userId) {
         UserInfoVO userInfo = userService.getUserInfo(userId);
+        return Result.ok(userInfo);
+    }
+    
+    @ApiOperation("更新用户信息")
+    @PostMapping("/update")
+    public Result<UserInfoVO> updateUserInfo(@RequestAttribute("userId") Long userId,
+                                              @RequestBody Map<String, Object> params) {
+        UserInfoVO userInfo = userService.updateUserInfo(userId, params);
         return Result.ok(userInfo);
     }
 }

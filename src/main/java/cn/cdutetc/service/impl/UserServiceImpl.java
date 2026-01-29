@@ -1,5 +1,6 @@
 package cn.cdutetc.service.impl;
 
+import cn.cdutetc.common.exception.BusinessException;
 import cn.cdutetc.common.util.JwtUtil;
 import cn.cdutetc.dto.UserLoginDTO;
 import cn.cdutetc.entity.User;
@@ -12,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.Map;
 
 /**
  * 用户服务实现
@@ -74,6 +77,36 @@ public class UserServiceImpl implements UserService {
             return null;
         }
         
+        UserInfoVO userInfoVO = new UserInfoVO();
+        BeanUtils.copyProperties(user, userInfoVO);
+        return userInfoVO;
+    }
+    
+    @Override
+    public UserInfoVO updateUserInfo(Long userId, Map<String, Object> params) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        
+        // 更新昵称
+        if (params.containsKey("nickname")) {
+            user.setNickname((String) params.get("nickname"));
+        }
+        
+        // 更新头像
+        if (params.containsKey("avatar")) {
+            user.setAvatar((String) params.get("avatar"));
+        }
+        
+        // 更新手机号
+        if (params.containsKey("phone")) {
+            user.setPhone((String) params.get("phone"));
+        }
+        
+        userMapper.updateById(user);
+        
+        // 返回更新后的用户信息
         UserInfoVO userInfoVO = new UserInfoVO();
         BeanUtils.copyProperties(user, userInfoVO);
         return userInfoVO;
