@@ -157,6 +157,11 @@ public interface AdminService {
     Map<String, Object> getOrderDetail(Long orderId);
     
     /**
+     * 删除订单
+     */
+    void deleteOrder(Long id);
+    
+    /**
      * 获取基础设置
      */
     Map<String, Object> getBasicSettings();

@@ -237,6 +237,14 @@ public class AdminController {
         return Result.ok(adminService.getOrderDetail(orderId));
     }
     
+    @ApiOperation("删除订单")
+    @PostMapping("/order/delete")
+    public Result<?> deleteOrder(@RequestBody Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        adminService.deleteOrder(id);
+        return Result.ok();
+    }
+    
     @ApiOperation("获取基础设置")
     @GetMapping("/settings/basic")
     public Result<?> getBasicSettings() {

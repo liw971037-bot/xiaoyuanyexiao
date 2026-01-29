@@ -883,6 +883,23 @@ public class AdminServiceImpl implements AdminService {
     }
     
     @Override
+    @Transactional
+    public void deleteOrder(Long id) {
+        Order order = orderMapper.selectById(id);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        
+        // 删除订单项
+        LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+        itemWrapper.eq(OrderItem::getOrderId, id);
+        orderItemMapper.delete(itemWrapper);
+        
+        // 删除订单
+        orderMapper.deleteById(id);
+    }
+    
+    @Override
     public Map<String, Object> getBasicSettings() {
         Map<String, Object> settings = new HashMap<>();
         
