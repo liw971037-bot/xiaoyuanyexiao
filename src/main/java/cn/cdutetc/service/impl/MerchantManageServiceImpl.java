@@ -216,7 +216,17 @@ public class MerchantManageServiceImpl implements MerchantManageService {
     
     @Override
     public List<Map<String, Object>> getCategoryList() {
-        List<GoodsCategory> categories = goodsCategoryMapper.selectList(null);
+        // 从上下文获取当前商家ID
+        Long merchantId = BaseContext.getCurrentId();
+        if (merchantId == null) {
+            throw new BusinessException("未获取到商家信息");
+        }
+        
+        // 只查询当前商家的分类
+        LambdaQueryWrapper<GoodsCategory> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(GoodsCategory::getMerchantId, merchantId);
+        wrapper.orderByAsc(GoodsCategory::getSort);
+        List<GoodsCategory> categories = goodsCategoryMapper.selectList(wrapper);
         
         return categories.stream().map(category -> {
             Map<String, Object> map = new HashMap<>();
@@ -232,7 +242,14 @@ public class MerchantManageServiceImpl implements MerchantManageService {
     @Override
     @Transactional
     public void addCategory(Map<String, Object> params) {
+        // 从上下文获取当前商家ID
+        Long merchantId = BaseContext.getCurrentId();
+        if (merchantId == null) {
+            throw new BusinessException("未获取到商家信息");
+        }
+        
         GoodsCategory category = new GoodsCategory();
+        category.setMerchantId(merchantId);
         category.setName(params.get("name").toString());
         category.setSort(Integer.valueOf(params.get("sort").toString()));
         category.setStatus(Integer.valueOf(params.get("status").toString()));
@@ -277,8 +294,17 @@ public class MerchantManageServiceImpl implements MerchantManageService {
     
     @Override
     public Map<String, Object> getGoodsList(String name, Long categoryId, Integer status, Integer page, Integer size) {
+        // 从上下文获取当前商家ID
+        Long merchantId = BaseContext.getCurrentId();
+        if (merchantId == null) {
+            throw new BusinessException("未获取到商家信息");
+        }
+        
         Page<Goods> pageParam = new Page<>(page, size);
         LambdaQueryWrapper<Goods> wrapper = new LambdaQueryWrapper<>();
+        
+        // 只查询当前商家的商品
+        wrapper.eq(Goods::getMerchantId, merchantId);
         
         if (name != null && !name.isEmpty()) {
             wrapper.like(Goods::getName, name);
@@ -326,13 +352,24 @@ public class MerchantManageServiceImpl implements MerchantManageService {
     @Override
     @Transactional
     public void addGoods(Map<String, Object> params) {
+        // 从上下文获取当前商家ID
+        Long merchantId = BaseContext.getCurrentId();
+        if (merchantId == null) {
+            throw new BusinessException("未获取到商家信息");
+        }
+        
         Goods goods = new Goods();
+        goods.setMerchantId(merchantId);
         goods.setName(params.get("name").toString());
         goods.setCategoryId(Long.valueOf(params.get("categoryId").toString()));
         goods.setImage(params.get("image").toString());
         goods.setPrice(new BigDecimal(params.get("price").toString()));
         goods.setStock(Integer.valueOf(params.get("stock").toString()));
-        goods.setDescription(params.get("description").toString());
+        
+        // 处理可能为null的description
+        Object description = params.get("description");
+        goods.setDescription(description != null ? description.toString() : "");
+        
         goods.setStatus(Integer.valueOf(params.get("status").toString()));
         goods.setSales(0);
         goodsMapper.insert(goods);
@@ -352,7 +389,11 @@ public class MerchantManageServiceImpl implements MerchantManageService {
         goods.setImage(params.get("image").toString());
         goods.setPrice(new BigDecimal(params.get("price").toString()));
         goods.setStock(Integer.valueOf(params.get("stock").toString()));
-        goods.setDescription(params.get("description").toString());
+        
+        // 处理可能为null的description
+        Object description = params.get("description");
+        goods.setDescription(description != null ? description.toString() : "");
+        
         goods.setStatus(Integer.valueOf(params.get("status").toString()));
         goodsMapper.updateById(goods);
     }

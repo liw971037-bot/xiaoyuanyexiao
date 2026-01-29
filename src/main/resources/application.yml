@@ -38,3 +38,8 @@ knife4j:
 jwt:
   secret: campus-night-snack-secret-key-2024-please-change-in-production
   expire-hours: 72
+
+# 文件上传配置
+file:
+  upload:
+    path: uploads  # 上传文件保存路径
