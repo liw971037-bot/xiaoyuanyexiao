@@ -62,6 +62,11 @@ public interface AdminService {
     void updateUserStatus(Map<String, Object> params);
     
     /**
+     * 删除用户
+     */
+    void deleteUser(Long id);
+    
+    /**
      * 获取商家列表
      */
     Map<String, Object> getMerchantList(String name, String phone, Integer status, Integer page, Integer size);
@@ -82,6 +87,21 @@ public interface AdminService {
     void enableMerchant(Long id);
     
     /**
+     * 添加商家
+     */
+    void addMerchant(Map<String, Object> params);
+    
+    /**
+     * 更新商家
+     */
+    void updateMerchant(Map<String, Object> params);
+    
+    /**
+     * 删除商家
+     */
+    void deleteMerchant(Long id);
+    
+    /**
      * 获取骑手列表
      */
     Map<String, Object> getRiderList(String name, String phone, Integer status, Integer page, Integer size);
@@ -100,6 +120,21 @@ public interface AdminService {
      * 更新骑手状态
      */
     void updateRiderStatus(Map<String, Object> params);
+    
+    /**
+     * 添加骑手
+     */
+    void addRider(Map<String, Object> params);
+    
+    /**
+     * 更新骑手
+     */
+    void updateRider(Map<String, Object> params);
+    
+    /**
+     * 删除骑手
+     */
+    void deleteRider(Long id);
     
     /**
      * 通过提现申请

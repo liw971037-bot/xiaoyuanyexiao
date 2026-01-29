@@ -381,6 +381,16 @@ public class AdminServiceImpl implements AdminService {
     }
     
     @Override
+    @Transactional
+    public void deleteUser(Long id) {
+        User user = userMapper.selectById(id);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        userMapper.deleteById(id);
+    }
+    
+    @Override
     public Map<String, Object> getMerchantList(String name, String phone, Integer status, Integer page, Integer size) {
         Page<Merchant> pageParam = new Page<>(page, size);
         LambdaQueryWrapper<Merchant> wrapper = new LambdaQueryWrapper<>();
@@ -467,6 +477,91 @@ public class AdminServiceImpl implements AdminService {
         
         merchant.setStatus(1);
         merchantMapper.updateById(merchant);
+    }
+    
+    @Override
+    @Transactional
+    public void addMerchant(Map<String, Object> params) {
+        Merchant merchant = new Merchant();
+        merchant.setAccount(params.get("account").toString());
+        merchant.setPassword(Md5Util.encrypt(params.get("password").toString()));
+        merchant.setName(params.get("name").toString());
+        merchant.setPhone(params.get("phone").toString());
+        merchant.setAddress(params.getOrDefault("address", "").toString());
+        merchant.setBusinessHours(params.getOrDefault("businessHours", "").toString());
+        merchant.setMinPrice(Integer.valueOf(params.getOrDefault("minPrice", 0).toString()));
+        merchant.setDeliveryFee(Integer.valueOf(params.getOrDefault("deliveryFee", 0).toString()));
+        merchant.setNotice(params.getOrDefault("notice", "").toString());
+        merchant.setDescription(params.getOrDefault("description", "").toString());
+        merchant.setStatus(Integer.valueOf(params.getOrDefault("status", 0).toString()));
+        
+        if (params.containsKey("logo")) {
+            merchant.setLogo(params.get("logo").toString());
+        }
+        if (params.containsKey("cover")) {
+            merchant.setCover(params.get("cover").toString());
+        }
+        
+        merchantMapper.insert(merchant);
+    }
+    
+    @Override
+    @Transactional
+    public void updateMerchant(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Merchant merchant = merchantMapper.selectById(id);
+        if (merchant == null) {
+            throw new BusinessException("商家不存在");
+        }
+        
+        if (params.containsKey("name")) {
+            merchant.setName(params.get("name").toString());
+        }
+        if (params.containsKey("phone")) {
+            merchant.setPhone(params.get("phone").toString());
+        }
+        if (params.containsKey("address")) {
+            merchant.setAddress(params.get("address").toString());
+        }
+        if (params.containsKey("businessHours")) {
+            merchant.setBusinessHours(params.get("businessHours").toString());
+        }
+        if (params.containsKey("minPrice")) {
+            merchant.setMinPrice(Integer.valueOf(params.get("minPrice").toString()));
+        }
+        if (params.containsKey("deliveryFee")) {
+            merchant.setDeliveryFee(Integer.valueOf(params.get("deliveryFee").toString()));
+        }
+        if (params.containsKey("notice")) {
+            merchant.setNotice(params.get("notice").toString());
+        }
+        if (params.containsKey("description")) {
+            merchant.setDescription(params.get("description").toString());
+        }
+        if (params.containsKey("status")) {
+            merchant.setStatus(Integer.valueOf(params.get("status").toString()));
+        }
+        if (params.containsKey("logo")) {
+            merchant.setLogo(params.get("logo").toString());
+        }
+        if (params.containsKey("cover")) {
+            merchant.setCover(params.get("cover").toString());
+        }
+        if (params.containsKey("password") && !params.get("password").toString().isEmpty()) {
+            merchant.setPassword(Md5Util.encrypt(params.get("password").toString()));
+        }
+        
+        merchantMapper.updateById(merchant);
+    }
+    
+    @Override
+    @Transactional
+    public void deleteMerchant(Long id) {
+        Merchant merchant = merchantMapper.selectById(id);
+        if (merchant == null) {
+            throw new BusinessException("商家不存在");
+        }
+        merchantMapper.deleteById(id);
     }
     
     @Override
@@ -576,6 +671,85 @@ public class AdminServiceImpl implements AdminService {
         
         rider.setStatus(status);
         riderMapper.updateById(rider);
+    }
+    
+    @Override
+    @Transactional
+    public void addRider(Map<String, Object> params) {
+        Rider rider = new Rider();
+        rider.setName(params.get("name").toString());
+        rider.setPhone(params.get("phone").toString());
+        rider.setNickname(params.getOrDefault("nickname", params.get("name")).toString());
+        
+        if (params.containsKey("idCard")) {
+            rider.setIdCard(params.get("idCard").toString());
+        }
+        if (params.containsKey("avatar")) {
+            rider.setAvatar(params.get("avatar").toString());
+        }
+        
+        rider.setStatus(Integer.valueOf(params.getOrDefault("status", 0).toString()));
+        rider.setScore(new BigDecimal(params.getOrDefault("score", "5.00").toString()));
+        rider.setOrderCount(0);
+        rider.setTotalIncome(BigDecimal.ZERO);
+        
+        riderMapper.insert(rider);
+        
+        // 创建钱包
+        Wallet wallet = new Wallet();
+        wallet.setRiderId(rider.getId());
+        wallet.setUserId(rider.getId());
+        wallet.setBalance(BigDecimal.ZERO);
+        wallet.setTotalIncome(BigDecimal.ZERO);
+        wallet.setPendingAmount(BigDecimal.ZERO);
+        wallet.setSettledAmount(BigDecimal.ZERO);
+        wallet.setWithdrawableAmount(BigDecimal.ZERO);
+        wallet.setTotalAmount(BigDecimal.ZERO);
+        walletMapper.insert(wallet);
+    }
+    
+    @Override
+    @Transactional
+    public void updateRider(Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        Rider rider = riderMapper.selectById(id);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        if (params.containsKey("name")) {
+            rider.setName(params.get("name").toString());
+        }
+        if (params.containsKey("nickname")) {
+            rider.setNickname(params.get("nickname").toString());
+        }
+        if (params.containsKey("phone")) {
+            rider.setPhone(params.get("phone").toString());
+        }
+        if (params.containsKey("idCard")) {
+            rider.setIdCard(params.get("idCard").toString());
+        }
+        if (params.containsKey("avatar")) {
+            rider.setAvatar(params.get("avatar").toString());
+        }
+        if (params.containsKey("status")) {
+            rider.setStatus(Integer.valueOf(params.get("status").toString()));
+        }
+        if (params.containsKey("score")) {
+            rider.setScore(new BigDecimal(params.get("score").toString()));
+        }
+        
+        riderMapper.updateById(rider);
+    }
+    
+    @Override
+    @Transactional
+    public void deleteRider(Long id) {
+        Rider rider = riderMapper.selectById(id);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        riderMapper.deleteById(id);
     }
     
     @Override

@@ -88,6 +88,14 @@ public class AdminController {
         return Result.ok();
     }
     
+    @ApiOperation("删除用户")
+    @PostMapping("/user/delete")
+    public Result<?> deleteUser(@RequestBody Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        adminService.deleteUser(id);
+        return Result.ok();
+    }
+    
     @ApiOperation("获取商家列表")
     @GetMapping("/merchant/list")
     public Result<?> getMerchantList(@RequestParam(required = false) String name,
@@ -120,6 +128,28 @@ public class AdminController {
         return Result.ok();
     }
     
+    @ApiOperation("添加商家")
+    @PostMapping("/merchant/add")
+    public Result<?> addMerchant(@RequestBody Map<String, Object> params) {
+        adminService.addMerchant(params);
+        return Result.ok();
+    }
+    
+    @ApiOperation("更新商家")
+    @PostMapping("/merchant/update")
+    public Result<?> updateMerchant(@RequestBody Map<String, Object> params) {
+        adminService.updateMerchant(params);
+        return Result.ok();
+    }
+    
+    @ApiOperation("删除商家")
+    @PostMapping("/merchant/delete")
+    public Result<?> deleteMerchant(@RequestBody Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        adminService.deleteMerchant(id);
+        return Result.ok();
+    }
+    
     @ApiOperation("获取骑手列表")
     @GetMapping("/rider/list")
     public Result<?> getRiderList(@RequestParam(required = false) String name,
@@ -146,6 +176,28 @@ public class AdminController {
     @PostMapping("/rider/status")
     public Result<?> updateRiderStatus(@RequestBody Map<String, Object> params) {
         adminService.updateRiderStatus(params);
+        return Result.ok();
+    }
+    
+    @ApiOperation("添加骑手")
+    @PostMapping("/rider/add")
+    public Result<?> addRider(@RequestBody Map<String, Object> params) {
+        adminService.addRider(params);
+        return Result.ok();
+    }
+    
+    @ApiOperation("更新骑手")
+    @PostMapping("/rider/update")
+    public Result<?> updateRider(@RequestBody Map<String, Object> params) {
+        adminService.updateRider(params);
+        return Result.ok();
+    }
+    
+    @ApiOperation("删除骑手")
+    @PostMapping("/rider/delete")
+    public Result<?> deleteRider(@RequestBody Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        adminService.deleteRider(id);
         return Result.ok();
     }
     
