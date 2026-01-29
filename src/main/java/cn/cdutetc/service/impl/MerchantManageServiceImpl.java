@@ -110,7 +110,7 @@ public class MerchantManageServiceImpl implements MerchantManageService {
         // 今日营收
         List<Order> todayOrderList = orderMapper.selectList(todayWrapper);
         BigDecimal todayRevenue = todayOrderList.stream()
-                .filter(o -> o.getStatus() == 5) // 已完成
+                .filter(o -> o.getStatus() == 5) // 5-已完成
                 .map(Order::getGoodsAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         stats.put("todayRevenue", todayRevenue);
@@ -193,10 +193,24 @@ public class MerchantManageServiceImpl implements MerchantManageService {
             throw new BusinessException("订单状态不正确");
         }
         
-        order.setStatus(5); // 已取消
+        order.setStatus(6); // 已取消
         order.setRemark(reason);
         order.setUpdateTime(LocalDateTime.now());
         orderMapper.updateById(order);
+        
+        // 恢复库存
+        LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+        itemWrapper.eq(OrderItem::getOrderId, orderId);
+        List<OrderItem> orderItems = orderItemMapper.selectList(itemWrapper);
+        
+        for (OrderItem item : orderItems) {
+            Goods goods = goodsMapper.selectById(item.getGoodsId());
+            if (goods != null) {
+                goods.setStock(goods.getStock() + item.getQuantity());
+                goods.setSales(goods.getSales() - item.getQuantity());
+                goodsMapper.updateById(goods);
+            }
+        }
     }
     
     @Override
@@ -771,9 +785,10 @@ public class MerchantManageServiceImpl implements MerchantManageService {
         switch (status) {
             case 1: return "待接单";
             case 2: return "待出餐";
-            case 3: return "配送中";
-            case 4: return "已完成";
-            case 5: return "已取消";
+            case 3: return "待配送";
+            case 4: return "配送中";
+            case 5: return "已完成";
+            case 6: return "已取消";
             default: return "未知";
         }
     }
