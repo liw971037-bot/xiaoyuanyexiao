@@ -51,8 +51,8 @@ public class MerchantManageController {
     
     @ApiOperation("拒单")
     @PostMapping("/order/{orderId}/reject")
-    public Result<?> rejectOrder(@PathVariable Long orderId, @RequestBody Map<String, String> params) {
-        String reason = params.get("reason");
+    public Result<?> rejectOrder(@PathVariable Long orderId, @RequestBody(required = false) Map<String, String> params) {
+        String reason = params != null ? params.get("reason") : null;
         merchantManageService.rejectOrder(orderId, reason);
         return Result.ok();
     }

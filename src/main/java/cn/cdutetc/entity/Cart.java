@@ -23,6 +23,7 @@ public class Cart {
     private LocalDateTime createTime;
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-    @TableLogic(value = "0", delval = "1")
-    private Integer deleted;
+    // 购物车不使用逻辑删除，直接物理删除
+    // @TableLogic(value = "0", delval = "1")
+    // private Integer deleted;
 }

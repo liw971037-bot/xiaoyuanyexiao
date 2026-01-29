@@ -153,6 +153,7 @@ public class MerchantManageServiceImpl implements MerchantManageService {
             map.put("id", order.getId());
             map.put("orderNo", order.getOrderNo());
             map.put("totalAmount", order.getTotalAmount());
+            map.put("remark", order.getRemark());
             map.put("createTime", order.getCreateTime());
             
             // 查询用户信息
@@ -442,6 +443,7 @@ public class MerchantManageServiceImpl implements MerchantManageService {
             map.put("totalAmount", order.getTotalAmount());
             map.put("status", order.getStatus());
             map.put("statusText", getStatusText(order.getStatus()));
+            map.put("remark", order.getRemark());
             map.put("createTime", order.getCreateTime());
             
             // 查询用户信息

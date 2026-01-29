@@ -66,7 +66,17 @@ public class CartServiceImpl implements CartService {
             cart.setGoodsId(cartAddDTO.getGoodsId());
             cart.setMerchantId(goods.getMerchantId());
             cart.setQuantity(cartAddDTO.getQuantity());
-            cartMapper.insert(cart);
+            
+            try {
+                cartMapper.insert(cart);
+            } catch (org.springframework.dao.DuplicateKeyException e) {
+                // 捕获唯一索引冲突异常，说明并发情况下已经插入了，直接更新数量
+                existCart = cartMapper.selectOne(wrapper);
+                if (existCart != null) {
+                    existCart.setQuantity(existCart.getQuantity() + cartAddDTO.getQuantity());
+                    cartMapper.updateById(existCart);
+                }
+            }
         }
     }
     

@@ -45,6 +45,9 @@ public class OrderServiceImpl implements OrderService {
     @Autowired
     private UserMapper userMapper;
     
+    @Autowired
+    private CartMapper cartMapper;
+    
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createOrder(Long userId, OrderCreateDTO orderDTO) {
@@ -122,6 +125,12 @@ public class OrderServiceImpl implements OrderService {
             goods.setStock(goods.getStock() - item.getQuantity());
             goods.setSales(goods.getSales() + item.getQuantity());
             goodsMapper.updateById(goods);
+            
+            // 从购物车中删除该商品
+            LambdaQueryWrapper<Cart> cartWrapper = new LambdaQueryWrapper<>();
+            cartWrapper.eq(Cart::getUserId, userId);
+            cartWrapper.eq(Cart::getGoodsId, item.getGoodsId());
+            cartMapper.delete(cartWrapper);
         }
         
         return order.getId();
@@ -177,10 +186,12 @@ public class OrderServiceImpl implements OrderService {
         BeanUtils.copyProperties(order, vo);
         vo.setStatusText(getStatusText(order.getStatus()));
         
-        // 查询商家logo
+        // 查询商家最新信息（logo 和 phone）
         Merchant merchant = merchantMapper.selectById(order.getMerchantId());
         if (merchant != null) {
             vo.setMerchantLogo(merchant.getLogo());
+            // 使用商家表的最新电话，而不是订单快照中的电话
+            vo.setMerchantPhone(merchant.getPhone());
         }
         
         // 查询订单明细
