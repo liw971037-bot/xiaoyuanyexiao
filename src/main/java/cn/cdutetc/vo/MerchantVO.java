@@ -28,11 +28,6 @@ public class MerchantVO {
     private String phone;
     
     /**
-     * 店铺头像（兼容旧字段）
-     */
-    private String avatar;
-    
-    /**
      * 商家Logo
      */
     private String logo;
