@@ -267,9 +267,9 @@ public class RiderServiceImpl implements RiderService {
         if (wallet != null) {
             BigDecimal deliveryFee = order.getDeliveryFee();
             BigDecimal currentTotalIncome = wallet.getTotalIncome() != null ? wallet.getTotalIncome() : BigDecimal.ZERO;
-            BigDecimal currentPendingAmount = wallet.getPendingAmount() != null ? wallet.getPendingAmount() : BigDecimal.ZERO;
+            BigDecimal currentWithdrawableAmount = wallet.getWithdrawableAmount() != null ? wallet.getWithdrawableAmount() : BigDecimal.ZERO;
             wallet.setTotalIncome(currentTotalIncome.add(deliveryFee));
-            wallet.setPendingAmount(currentPendingAmount.add(deliveryFee));
+            wallet.setWithdrawableAmount(currentWithdrawableAmount.add(deliveryFee));
             walletMapper.updateById(wallet);
             
             // 添加流水记录
@@ -372,6 +372,70 @@ public class RiderServiceImpl implements RiderService {
         flow.setType(2); // 提现
         flow.setRemark("提现申请");
         walletFlowMapper.insert(flow);
+    }
+    
+    @Override
+    public RiderTodayStatsVO getTodayStats(Long riderId) {
+        RiderTodayStatsVO stats = new RiderTodayStatsVO();
+        
+        // 获取今天的开始和结束时间
+        LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
+        LocalDateTime endOfDay = LocalDate.now().plusDays(1).atStartOfDay();
+        
+        // 查询今日已完成订单
+        LambdaQueryWrapper<Order> orderWrapper = new LambdaQueryWrapper<>();
+        orderWrapper.eq(Order::getRiderId, riderId);
+        orderWrapper.eq(Order::getStatus, 5); // 已完成
+        orderWrapper.ge(Order::getUpdateTime, startOfDay);
+        orderWrapper.lt(Order::getUpdateTime, endOfDay);
+        
+        List<Order> todayOrders = orderMapper.selectList(orderWrapper);
+        
+        // 统计订单数
+        stats.setOrderCount(todayOrders.size());
+        
+        // 统计收入
+        BigDecimal totalIncome = todayOrders.stream()
+                .map(Order::getDeliveryFee)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        stats.setIncome(totalIncome);
+        
+        // 统计配送距离（这里简化处理，每单按2公里计算，实际应该根据真实距离）
+        BigDecimal totalDistance = BigDecimal.valueOf(todayOrders.size() * 2.0);
+        stats.setDistance(totalDistance);
+        
+        return stats;
+    }
+    
+    @Override
+    public List<WithdrawRecordVO> getWithdrawList(Long riderId) {
+        LambdaQueryWrapper<WithdrawApply> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(WithdrawApply::getRiderId, riderId);
+        wrapper.orderByDesc(WithdrawApply::getCreateTime);
+        
+        List<WithdrawApply> applies = withdrawApplyMapper.selectList(wrapper);
+        
+        return applies.stream().map(apply -> {
+            WithdrawRecordVO vo = new WithdrawRecordVO();
+            BeanUtils.copyProperties(apply, vo);
+            
+            // 设置状态文本
+            switch (apply.getStatus()) {
+                case 0:
+                    vo.setStatusText("待审核");
+                    break;
+                case 1:
+                    vo.setStatusText("已通过");
+                    break;
+                case 2:
+                    vo.setStatusText("已拒绝");
+                    break;
+                default:
+                    vo.setStatusText("未知");
+            }
+            
+            return vo;
+        }).collect(Collectors.toList());
     }
     
     /**

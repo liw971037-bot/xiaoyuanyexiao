@@ -87,5 +87,19 @@ public interface RiderService {
      * @param withdrawDTO 提现信息
      */
     void applyWithdraw(Long riderId, WithdrawApplyDTO withdrawDTO);
+    
+    /**
+     * 获取今日数据统计
+     * @param riderId 骑手ID
+     * @return 今日数据统计
+     */
+    RiderTodayStatsVO getTodayStats(Long riderId);
+    
+    /**
+     * 获取提现记录
+     * @param riderId 骑手ID
+     * @return 提现记录列表
+     */
+    List<WithdrawRecordVO> getWithdrawList(Long riderId);
 }
 

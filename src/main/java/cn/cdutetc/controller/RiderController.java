@@ -106,5 +106,19 @@ public class RiderController {
         riderService.applyWithdraw(riderId, withdrawDTO);
         return Result.ok();
     }
+    
+    @ApiOperation("获取今日数据统计")
+    @GetMapping("/stats/today")
+    public Result<RiderTodayStatsVO> getTodayStats(@RequestAttribute("userId") Long riderId) {
+        RiderTodayStatsVO stats = riderService.getTodayStats(riderId);
+        return Result.ok(stats);
+    }
+    
+    @ApiOperation("获取提现记录")
+    @GetMapping("/withdraw/list")
+    public Result<List<WithdrawRecordVO>> getWithdrawList(@RequestAttribute("userId") Long riderId) {
+        List<WithdrawRecordVO> list = riderService.getWithdrawList(riderId);
+        return Result.ok(list);
+    }
 }
 
