@@ -100,25 +100,53 @@ public class AdminServiceImpl implements AdminService {
     public Map<String, Object> getStatisticsOverview() {
         Map<String, Object> stats = new HashMap<>();
         
-        // 统计用户总数
-        Long userCount = userMapper.selectCount(null);
+        // 统计用户总数（只统计学生，role=1）
+        LambdaQueryWrapper<User> userWrapper = new LambdaQueryWrapper<>();
+        userWrapper.eq(User::getRole, 1);
+        Long userCount = userMapper.selectCount(userWrapper);
         stats.put("userCount", userCount);
         
         // 统计商家总数
         Long merchantCount = merchantMapper.selectCount(null);
         stats.put("merchantCount", merchantCount);
         
-        // 统计骑手总数（这里简化处理）
-        stats.put("riderCount", 50);
+        // 统计骑手总数（从rider表统计）
+        Long riderCount = riderMapper.selectCount(null);
+        stats.put("riderCount", riderCount);
         
         // 统计订单总数
         Long orderCount = orderMapper.selectCount(null);
         stats.put("orderCount", orderCount);
         
         // 今日数据
-        stats.put("todayOrders", 25);
-        stats.put("todayRevenue", 2580.50);
-        stats.put("todayNewUsers", 8);
+        LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+        LocalDateTime todayEnd = LocalDate.now().plusDays(1).atStartOfDay();
+        
+        // 今日订单数
+        LambdaQueryWrapper<Order> todayOrderWrapper = new LambdaQueryWrapper<>();
+        todayOrderWrapper.ge(Order::getCreateTime, todayStart);
+        todayOrderWrapper.lt(Order::getCreateTime, todayEnd);
+        Long todayOrders = orderMapper.selectCount(todayOrderWrapper);
+        stats.put("todayOrders", todayOrders);
+        
+        // 今日营收（已完成订单的商品金额总和）
+        LambdaQueryWrapper<Order> todayRevenueWrapper = new LambdaQueryWrapper<>();
+        todayRevenueWrapper.eq(Order::getStatus, 5); // 已完成
+        todayRevenueWrapper.ge(Order::getCreateTime, todayStart);
+        todayRevenueWrapper.lt(Order::getCreateTime, todayEnd);
+        List<Order> todayCompletedOrders = orderMapper.selectList(todayRevenueWrapper);
+        BigDecimal todayRevenue = todayCompletedOrders.stream()
+                .map(order -> order.getGoodsAmount() != null ? order.getGoodsAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        stats.put("todayRevenue", todayRevenue);
+        
+        // 今日新增用户
+        LambdaQueryWrapper<User> todayUserWrapper = new LambdaQueryWrapper<>();
+        todayUserWrapper.eq(User::getRole, 1); // 只统计学生
+        todayUserWrapper.ge(User::getCreateTime, todayStart);
+        todayUserWrapper.lt(User::getCreateTime, todayEnd);
+        Long todayNewUsers = userMapper.selectCount(todayUserWrapper);
+        stats.put("todayNewUsers", todayNewUsers);
         
         return stats;
     }

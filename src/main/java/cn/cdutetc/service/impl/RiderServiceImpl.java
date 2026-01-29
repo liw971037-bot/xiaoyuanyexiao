@@ -47,6 +47,9 @@ public class RiderServiceImpl implements RiderService {
     private WithdrawApplyMapper withdrawApplyMapper;
     
     @Autowired
+    private RiderMapper riderMapper;
+    
+    @Autowired
     private JwtUtil jwtUtil;
     
     @Override
@@ -54,27 +57,27 @@ public class RiderServiceImpl implements RiderService {
         // 注意：实际项目中需要调用微信接口获取 openid
         String openid = "rider_" + loginDTO.getCode();
         
-        // 查询用户是否存在
-        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(User::getOpenid, openid);
-        User user = userMapper.selectOne(wrapper);
+        // 查询骑手是否存在
+        LambdaQueryWrapper<Rider> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Rider::getOpenid, openid);
+        Rider rider = riderMapper.selectOne(wrapper);
         
-        // 如果用户不存在，创建新用户
-        if (user == null) {
-            user = new User();
-            user.setOpenid(openid);
-            user.setNickname(loginDTO.getNickname());
-            user.setAvatar(loginDTO.getAvatar());
-            user.setRole(2); // 角色：骑手
-            user.setStatus(0); // 状态：正常
-            user.setScore(new BigDecimal("5.00")); // 默认评分
-            user.setDeliveryCount(0);
-            userMapper.insert(user);
+        // 如果骑手不存在，创建新骑手
+        if (rider == null) {
+            rider = new Rider();
+            rider.setOpenid(openid);
+            rider.setNickname(loginDTO.getNickname());
+            rider.setAvatar(loginDTO.getAvatar());
+            rider.setStatus(1); // 状态：正常（可以改为0-待审核）
+            rider.setScore(new BigDecimal("5.00")); // 默认评分
+            rider.setOrderCount(0);
+            rider.setTotalIncome(BigDecimal.ZERO);
+            riderMapper.insert(rider);
             
             // 创建钱包
             Wallet wallet = new Wallet();
-            wallet.setRiderId(user.getId());
-            wallet.setUserId(user.getId());
+            wallet.setRiderId(rider.getId());
+            wallet.setUserId(rider.getId());
             wallet.setBalance(BigDecimal.ZERO);
             wallet.setTotalIncome(BigDecimal.ZERO);
             wallet.setPendingAmount(BigDecimal.ZERO);
@@ -83,21 +86,29 @@ public class RiderServiceImpl implements RiderService {
             wallet.setTotalAmount(BigDecimal.ZERO);
             walletMapper.insert(wallet);
         } else {
-            // 更新用户信息
-            user.setNickname(loginDTO.getNickname());
-            user.setAvatar(loginDTO.getAvatar());
-            userMapper.updateById(user);
+            // 更新骑手信息
+            rider.setNickname(loginDTO.getNickname());
+            rider.setAvatar(loginDTO.getAvatar());
+            riderMapper.updateById(rider);
         }
         
         // 生成 Token
-        String token = jwtUtil.generateToken(user.getId(), user.getRole());
+        String token = jwtUtil.generateToken(rider.getId(), 2); // role=2表示骑手
         
         // 构造返回结果
         UserLoginVO loginVO = new UserLoginVO();
         loginVO.setToken(token);
         
         UserInfoVO userInfoVO = new UserInfoVO();
-        BeanUtils.copyProperties(user, userInfoVO);
+        userInfoVO.setId(rider.getId());
+        userInfoVO.setOpenid(rider.getOpenid());
+        userInfoVO.setNickname(rider.getNickname());
+        userInfoVO.setAvatar(rider.getAvatar());
+        userInfoVO.setPhone(rider.getPhone());
+        userInfoVO.setRole(2); // 骑手
+        userInfoVO.setStatus(rider.getStatus());
+        userInfoVO.setScore(rider.getScore());
+        userInfoVO.setDeliveryCount(rider.getOrderCount());
         loginVO.setUserInfo(userInfoVO);
         
         return loginVO;
@@ -150,7 +161,7 @@ public class RiderServiceImpl implements RiderService {
         order.setStatus(4); // 配送中
         
         // 查询骑手信息
-        User rider = userMapper.selectById(riderId);
+        Rider rider = riderMapper.selectById(riderId);
         if (rider != null) {
             order.setRiderName(rider.getNickname());
             order.setRiderPhone(rider.getPhone());
@@ -163,8 +174,9 @@ public class RiderServiceImpl implements RiderService {
         
         // 更新骑手配送单量
         if (rider != null) {
-            rider.setDeliveryCount(rider.getDeliveryCount() + 1);
-            userMapper.updateById(rider);
+            Integer currentCount = rider.getOrderCount() != null ? rider.getOrderCount() : 0;
+            rider.setOrderCount(currentCount + 1);
+            riderMapper.updateById(rider);
         }
     }
     
@@ -303,7 +315,7 @@ public class RiderServiceImpl implements RiderService {
     public List<WalletFlowVO> getWalletFlow(Long riderId, LocalDate startDate, LocalDate endDate) {
         // 查询钱包
         LambdaQueryWrapper<Wallet> walletWrapper = new LambdaQueryWrapper<>();
-        walletWrapper.eq(Wallet::getRiderId, riderId);
+        walletWrapper.eq(Wallet::getUserId, riderId);
         Wallet wallet = walletMapper.selectOne(walletWrapper);
         
         if (wallet == null) {
@@ -338,7 +350,7 @@ public class RiderServiceImpl implements RiderService {
     public void applyWithdraw(Long riderId, WithdrawApplyDTO withdrawDTO) {
         // 查询钱包
         LambdaQueryWrapper<Wallet> walletWrapper = new LambdaQueryWrapper<>();
-        walletWrapper.eq(Wallet::getRiderId, riderId);
+        walletWrapper.eq(Wallet::getUserId, riderId);
         Wallet wallet = walletMapper.selectOne(walletWrapper);
         
         if (wallet == null) {

@@ -1,6 +1,7 @@
 package cn.cdutetc.vo;
 
 import lombok.Data;
+import java.math.BigDecimal;
 
 /**
  * 用户信息 VO
@@ -11,6 +12,11 @@ public class UserInfoVO {
      * 用户ID
      */
     private Long id;
+    
+    /**
+     * 微信openid
+     */
+    private String openid;
     
     /**
      * 昵称
@@ -31,5 +37,20 @@ public class UserInfoVO {
      * 角色：1-学生 2-骑手 3-商家 4-管理员
      */
     private Integer role;
+    
+    /**
+     * 状态：0-正常 1-禁用
+     */
+    private Integer status;
+    
+    /**
+     * 评分（骑手）
+     */
+    private BigDecimal score;
+    
+    /**
+     * 配送单数（骑手）
+     */
+    private Integer deliveryCount;
 }
 

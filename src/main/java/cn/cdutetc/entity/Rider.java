@@ -16,6 +16,8 @@ public class Rider {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long userId;
+    private String openid;      // 微信openid
+    private String nickname;    // 昵称
     private String name;
     private String phone;
     private String idCard;
