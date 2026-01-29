@@ -575,6 +575,9 @@ public class MerchantManageServiceImpl implements MerchantManageService {
         if (params.containsKey("description")) {
             merchant.setDescription(params.get("description").toString());
         }
+        if (params.containsKey("status")) {
+            merchant.setStatus(Integer.valueOf(params.get("status").toString()));
+        }
         
         merchantMapper.updateById(merchant);
     }
