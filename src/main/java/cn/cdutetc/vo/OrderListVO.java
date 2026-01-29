@@ -25,6 +25,11 @@ public class OrderListVO {
     private String merchantName;
     
     /**
+     * 商家Logo
+     */
+    private String merchantLogo;
+    
+    /**
      * 订单总额
      */
     private BigDecimal totalAmount;

@@ -150,6 +150,12 @@ public class OrderServiceImpl implements OrderService {
             vo.setStatusText(getStatusText(order.getStatus()));
             vo.setCreateTime(order.getCreateTime());
             
+            // 查询商家logo
+            Merchant merchant = merchantMapper.selectById(order.getMerchantId());
+            if (merchant != null) {
+                vo.setMerchantLogo(merchant.getLogo());
+            }
+            
             // 查询商品数量
             LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
             itemWrapper.eq(OrderItem::getOrderId, order.getId());
@@ -170,6 +176,12 @@ public class OrderServiceImpl implements OrderService {
         OrderDetailVO vo = new OrderDetailVO();
         BeanUtils.copyProperties(order, vo);
         vo.setStatusText(getStatusText(order.getStatus()));
+        
+        // 查询商家logo
+        Merchant merchant = merchantMapper.selectById(order.getMerchantId());
+        if (merchant != null) {
+            vo.setMerchantLogo(merchant.getLogo());
+        }
         
         // 查询订单明细
         LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();

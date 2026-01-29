@@ -41,6 +41,11 @@ public class OrderDetailVO {
     private String merchantName;
     
     /**
+     * 商家Logo
+     */
+    private String merchantLogo;
+    
+    /**
      * 商家地址
      */
     private String merchantAddress;

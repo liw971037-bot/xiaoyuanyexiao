@@ -2,6 +2,7 @@ package cn.cdutetc.controller;
 
 import cn.cdutetc.common.result.Result;
 import cn.cdutetc.dto.CartAddDTO;
+import cn.cdutetc.dto.CartUpdateQuantityDTO;
 import cn.cdutetc.service.CartService;
 import cn.cdutetc.vo.CartVO;
 import io.swagger.annotations.Api;
@@ -40,8 +41,8 @@ public class CartController {
     @ApiOperation("更新购物车数量")
     @PutMapping("/{cartId}/quantity")
     public Result<Void> updateQuantity(@PathVariable Long cartId,
-                                       @RequestParam Integer quantity) {
-        cartService.updateQuantity(cartId, quantity);
+                                       @RequestBody CartUpdateQuantityDTO dto) {
+        cartService.updateQuantity(cartId, dto.getQuantity());
         return Result.ok();
     }
     
