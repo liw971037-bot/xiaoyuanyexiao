@@ -589,12 +589,14 @@ public class AdminServiceImpl implements AdminService {
             Map<String, Object> map = new HashMap<>();
             map.put("id", rider.getId());
             map.put("avatar", rider.getAvatar());
+            map.put("nickname", rider.getNickname());
             map.put("name", rider.getName());
             map.put("phone", rider.getPhone());
             map.put("status", rider.getStatus());
             map.put("score", rider.getScore());
             map.put("orderCount", rider.getOrderCount());
             map.put("totalIncome", rider.getTotalIncome());
+            map.put("createTime", rider.getCreateTime());
             return map;
         }).collect(Collectors.toList());
         
@@ -615,13 +617,18 @@ public class AdminServiceImpl implements AdminService {
         Map<String, Object> map = new HashMap<>();
         map.put("id", rider.getId());
         map.put("avatar", rider.getAvatar());
+        map.put("nickname", rider.getNickname());
         map.put("name", rider.getName());
         map.put("phone", rider.getPhone());
         map.put("idCard", rider.getIdCard());
+        map.put("idCardFront", rider.getIdCardFront());
+        map.put("idCardBack", rider.getIdCardBack());
         map.put("status", rider.getStatus());
+        map.put("auditRemark", rider.getAuditRemark());
         map.put("score", rider.getScore());
         map.put("orderCount", rider.getOrderCount());
         map.put("totalIncome", rider.getTotalIncome());
+        map.put("createTime", rider.getCreateTime());
         
         // 查询钱包信息
         LambdaQueryWrapper<Wallet> walletWrapper = new LambdaQueryWrapper<>();
@@ -636,6 +643,9 @@ public class AdminServiceImpl implements AdminService {
             map.put("pendingAmount", BigDecimal.ZERO);
             map.put("settledAmount", BigDecimal.ZERO);
         }
+        
+        log.info("获取骑手详情: riderId={}, avatar={}, idCardFront={}, idCardBack={}", 
+                riderId, rider.getAvatar(), rider.getIdCardFront(), rider.getIdCardBack());
         
         return map;
     }
