@@ -28,6 +28,13 @@ public interface RiderService {
     UserInfoVO getRiderInfo(Long riderId);
     
     /**
+     * 更新骑手头像
+     * @param riderId 骑手ID
+     * @param avatar 头像URL
+     */
+    void updateAvatar(Long riderId, String avatar);
+    
+    /**
      * 骑手认证（上传身份证）
      * @param riderId 骑手ID
      * @param certificationDTO 认证信息

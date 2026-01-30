@@ -175,6 +175,22 @@ public class RiderServiceImpl implements RiderService {
     
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void updateAvatar(Long riderId, String avatar) {
+        // 查询骑手
+        Rider rider = riderMapper.selectById(riderId);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        // 更新头像
+        rider.setAvatar(avatar);
+        riderMapper.updateById(rider);
+        
+        log.info("骑手{}更新头像: {}", riderId, avatar);
+    }
+    
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void certification(Long riderId, RiderCertificationDTO certificationDTO) {
         // 查询骑手
         Rider rider = riderMapper.selectById(riderId);

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import javax.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 骑手控制器
@@ -39,6 +40,15 @@ public class RiderController {
     public Result<UserInfoVO> getRiderInfo(@RequestAttribute("userId") Long riderId) {
         UserInfoVO userInfo = riderService.getRiderInfo(riderId);
         return Result.ok(userInfo);
+    }
+    
+    @ApiOperation("更新骑手头像")
+    @PostMapping("/update/avatar")
+    public Result<Void> updateAvatar(@RequestAttribute("userId") Long riderId,
+                                     @RequestBody Map<String, String> params) {
+        String avatar = params.get("avatar");
+        riderService.updateAvatar(riderId, avatar);
+        return Result.ok();
     }
     
     @ApiOperation("骑手认证（上传身份证）")
