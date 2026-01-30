@@ -68,6 +68,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         // 管理员登录
                         "/api/admin/login",
                         "/api/admin/auth/**",
+                        // 公共接口（公告、轮播图）
+                        "/api/public/**",
                         // 文件上传（需要登录）
                         // "/api/upload/**",
                         // API文档
