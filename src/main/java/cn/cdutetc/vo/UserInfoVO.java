@@ -52,5 +52,10 @@ public class UserInfoVO {
      * 配送单数（骑手）
      */
     private Integer deliveryCount;
+    
+    /**
+     * 审核备注（骑手）
+     */
+    private String auditRemark;
 }
 

@@ -1,5 +1,6 @@
 package cn.cdutetc.service;
 
+import cn.cdutetc.dto.RiderCertificationDTO;
 import cn.cdutetc.dto.UserLoginDTO;
 import cn.cdutetc.dto.WithdrawApplyDTO;
 import cn.cdutetc.vo.*;
@@ -18,6 +19,20 @@ public interface RiderService {
      * @return 登录结果
      */
     UserLoginVO login(UserLoginDTO loginDTO);
+    
+    /**
+     * 获取骑手信息
+     * @param riderId 骑手ID
+     * @return 骑手信息
+     */
+    UserInfoVO getRiderInfo(Long riderId);
+    
+    /**
+     * 骑手认证（上传身份证）
+     * @param riderId 骑手ID
+     * @param certificationDTO 认证信息
+     */
+    void certification(Long riderId, RiderCertificationDTO certificationDTO);
     
     /**
      * 获取待抢订单列表

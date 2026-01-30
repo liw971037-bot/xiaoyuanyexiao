@@ -1,6 +1,7 @@
 package cn.cdutetc.controller;
 
 import cn.cdutetc.common.result.Result;
+import cn.cdutetc.dto.RiderCertificationDTO;
 import cn.cdutetc.dto.UserLoginDTO;
 import cn.cdutetc.dto.WithdrawApplyDTO;
 import cn.cdutetc.service.RiderService;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import javax.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -30,6 +32,21 @@ public class RiderController {
     public Result<UserLoginVO> login(@RequestBody UserLoginDTO loginDTO) {
         UserLoginVO loginVO = riderService.login(loginDTO);
         return Result.ok(loginVO);
+    }
+    
+    @ApiOperation("获取骑手信息")
+    @GetMapping("/info")
+    public Result<UserInfoVO> getRiderInfo(@RequestAttribute("userId") Long riderId) {
+        UserInfoVO userInfo = riderService.getRiderInfo(riderId);
+        return Result.ok(userInfo);
+    }
+    
+    @ApiOperation("骑手认证（上传身份证）")
+    @PostMapping("/certification")
+    public Result<Void> certification(@RequestAttribute("userId") Long riderId,
+                                      @Valid @RequestBody RiderCertificationDTO certificationDTO) {
+        riderService.certification(riderId, certificationDTO);
+        return Result.ok();
     }
     
     @ApiOperation("获取待抢订单列表")

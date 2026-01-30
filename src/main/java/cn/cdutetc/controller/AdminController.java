@@ -179,6 +179,23 @@ public class AdminController {
         return Result.ok();
     }
     
+    @ApiOperation("审核骑手认证（通过）")
+    @PostMapping("/rider/audit/approve")
+    public Result<?> approveRiderCertification(@RequestBody Map<String, Object> params) {
+        Long riderId = Long.valueOf(params.get("id").toString());
+        adminService.approveRiderCertification(riderId);
+        return Result.ok();
+    }
+    
+    @ApiOperation("审核骑手认证（拒绝）")
+    @PostMapping("/rider/audit/reject")
+    public Result<?> rejectRiderCertification(@RequestBody Map<String, Object> params) {
+        Long riderId = Long.valueOf(params.get("id").toString());
+        String remark = params.get("remark") != null ? params.get("remark").toString() : "审核不通过";
+        adminService.rejectRiderCertification(riderId, remark);
+        return Result.ok();
+    }
+    
     @ApiOperation("添加骑手")
     @PostMapping("/rider/add")
     public Result<?> addRider(@RequestBody Map<String, Object> params) {

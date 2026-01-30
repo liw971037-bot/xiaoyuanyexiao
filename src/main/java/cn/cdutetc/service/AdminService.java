@@ -122,6 +122,16 @@ public interface AdminService {
     void updateRiderStatus(Map<String, Object> params);
     
     /**
+     * 审核骑手认证（通过）
+     */
+    void approveRiderCertification(Long riderId);
+    
+    /**
+     * 审核骑手认证（拒绝）
+     */
+    void rejectRiderCertification(Long riderId, String remark);
+    
+    /**
      * 添加骑手
      */
     void addRider(Map<String, Object> params);

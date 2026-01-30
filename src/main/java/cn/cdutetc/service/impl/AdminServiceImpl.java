@@ -11,6 +11,7 @@ import cn.cdutetc.vo.AdminLoginVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 /**
  * 管理员服务实现类
  */
+@Slf4j
 @Service
 public class AdminServiceImpl implements AdminService {
     
@@ -1162,6 +1164,46 @@ public class AdminServiceImpl implements AdminService {
             case 5: return "已取消";
             default: return "未知";
         }
+    }
+    
+    @Override
+    @Transactional
+    public void approveRiderCertification(Long riderId) {
+        Rider rider = riderMapper.selectById(riderId);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        if (rider.getStatus() != 0) {
+            throw new BusinessException("骑手状态不是待审核");
+        }
+        
+        // 更新状态为正常
+        rider.setStatus(1);
+        rider.setAuditRemark("审核通过");
+        riderMapper.updateById(rider);
+        
+        log.info("骑手{}认证审核通过", riderId);
+    }
+    
+    @Override
+    @Transactional
+    public void rejectRiderCertification(Long riderId, String remark) {
+        Rider rider = riderMapper.selectById(riderId);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        if (rider.getStatus() != 0) {
+            throw new BusinessException("骑手状态不是待审核");
+        }
+        
+        // 更新状态为未认证，允许重新提交
+        rider.setStatus(3);
+        rider.setAuditRemark(remark);
+        riderMapper.updateById(rider);
+        
+        log.info("骑手{}认证审核拒绝，原因：{}", riderId, remark);
     }
 }
 

@@ -2,6 +2,7 @@ package cn.cdutetc.service.impl;
 
 import cn.cdutetc.common.exception.BusinessException;
 import cn.cdutetc.common.util.JwtUtil;
+import cn.cdutetc.dto.RiderCertificationDTO;
 import cn.cdutetc.dto.UserLoginDTO;
 import cn.cdutetc.dto.WithdrawApplyDTO;
 import cn.cdutetc.entity.*;
@@ -62,13 +63,13 @@ public class RiderServiceImpl implements RiderService {
         wrapper.eq(Rider::getOpenid, openid);
         Rider rider = riderMapper.selectOne(wrapper);
         
-        // 如果骑手不存在，创建新骑手
+        // 如果骑手不存在，创建新骑手（未认证状态）
         if (rider == null) {
             rider = new Rider();
             rider.setOpenid(openid);
             rider.setNickname(loginDTO.getNickname());
             rider.setAvatar(loginDTO.getAvatar());
-            rider.setStatus(1); // 状态：正常（可以改为0-待审核）
+            rider.setStatus(3); // 状态：3-未认证（需要上传身份证）
             rider.setScore(new BigDecimal("5.00")); // 默认评分
             rider.setOrderCount(0);
             rider.setTotalIncome(BigDecimal.ZERO);
@@ -86,7 +87,7 @@ public class RiderServiceImpl implements RiderService {
             wallet.setTotalAmount(BigDecimal.ZERO);
             walletMapper.insert(wallet);
         } else {
-            // 更新骑手信息
+            // 只更新昵称和头像，不改变认证状态
             rider.setNickname(loginDTO.getNickname());
             rider.setAvatar(loginDTO.getAvatar());
             riderMapper.updateById(rider);
@@ -112,6 +113,64 @@ public class RiderServiceImpl implements RiderService {
         loginVO.setUserInfo(userInfoVO);
         
         return loginVO;
+    }
+    
+    @Override
+    public UserInfoVO getRiderInfo(Long riderId) {
+        // 查询骑手信息
+        Rider rider = riderMapper.selectById(riderId);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        // 构造返回结果
+        UserInfoVO userInfoVO = new UserInfoVO();
+        userInfoVO.setId(rider.getId());
+        userInfoVO.setOpenid(rider.getOpenid());
+        userInfoVO.setNickname(rider.getNickname());
+        userInfoVO.setAvatar(rider.getAvatar());
+        userInfoVO.setPhone(rider.getPhone());
+        userInfoVO.setRole(2); // 骑手
+        userInfoVO.setStatus(rider.getStatus());
+        userInfoVO.setScore(rider.getScore());
+        userInfoVO.setDeliveryCount(rider.getOrderCount());
+        
+        // 添加审核备注（如果有）
+        if (rider.getAuditRemark() != null) {
+            userInfoVO.setAuditRemark(rider.getAuditRemark());
+        }
+        
+        log.info("获取骑手信息: riderId={}, status={}", riderId, rider.getStatus());
+        
+        return userInfoVO;
+    }
+    
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void certification(Long riderId, RiderCertificationDTO certificationDTO) {
+        // 查询骑手
+        Rider rider = riderMapper.selectById(riderId);
+        if (rider == null) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        // 检查是否已经认证过
+        if (rider.getStatus() != null && rider.getStatus() != 3) {
+            throw new BusinessException("您已提交认证，请勿重复提交");
+        }
+        
+        // 更新骑手认证信息
+        rider.setName(certificationDTO.getName());
+        rider.setPhone(certificationDTO.getPhone());
+        rider.setIdCard(certificationDTO.getIdCard());
+        rider.setIdCardFront(certificationDTO.getIdCardFront());
+        rider.setIdCardBack(certificationDTO.getIdCardBack());
+        rider.setStatus(0); // 状态改为待审核
+        rider.setAuditRemark(null); // 清空之前的审核备注
+        
+        riderMapper.updateById(rider);
+        
+        log.info("骑手{}提交认证信息", riderId);
     }
     
     @Override
