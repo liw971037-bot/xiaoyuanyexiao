@@ -50,6 +50,9 @@ public class MerchantManageServiceImpl implements MerchantManageService {
     @Autowired
     private UserMapper userMapper;
     
+    @Autowired
+    private AddressMapper addressMapper;
+    
     @Override
     public MerchantLoginVO login(MerchantLoginDTO dto) {
         // 查询商家 - 使用 account 字段
@@ -497,9 +500,18 @@ public class MerchantManageServiceImpl implements MerchantManageService {
         map.put("deliveryFee", order.getDeliveryFee());
         map.put("status", order.getStatus());
         map.put("statusText", getStatusText(order.getStatus()));
-        map.put("address", order.getAddress());
         map.put("remark", order.getRemark());
         map.put("createTime", order.getCreateTime());
+        
+        // 优化说明：从address表查询收货地址信息
+        if (order.getAddressId() != null) {
+            Address address = addressMapper.selectById(order.getAddressId());
+            if (address != null) {
+                map.put("address", address.getAddress());
+                map.put("receiverName", address.getName());
+                map.put("receiverPhone", address.getPhone());
+            }
+        }
         
         // 查询用户信息
         User user = userMapper.selectById(order.getUserId());

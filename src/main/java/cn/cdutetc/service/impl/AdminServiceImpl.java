@@ -58,13 +58,13 @@ public class AdminServiceImpl implements AdminService {
     private SystemConfigMapper systemConfigMapper;
     
     @Autowired
-    private RiderMapper riderMapper;
-    
-    @Autowired
     private NoticeMapper noticeMapper;
     
     @Autowired
     private BannerMapper bannerMapper;
+    
+    @Autowired
+    private AddressMapper addressMapper;
     
     @Override
     public AdminLoginVO login(AdminLoginDTO dto) {
@@ -112,8 +112,10 @@ public class AdminServiceImpl implements AdminService {
         Long merchantCount = merchantMapper.selectCount(null);
         stats.put("merchantCount", merchantCount);
         
-        // 统计骑手总数（从rider表统计）
-        Long riderCount = riderMapper.selectCount(null);
+        // 统计骑手总数（从user表统计，role=2表示骑手）
+        LambdaQueryWrapper<User> riderWrapper = new LambdaQueryWrapper<>();
+        riderWrapper.eq(User::getRole, 2);
+        Long riderCount = userMapper.selectCount(riderWrapper);
         stats.put("riderCount", riderCount);
         
         // 统计订单总数
@@ -568,35 +570,38 @@ public class AdminServiceImpl implements AdminService {
     
     @Override
     public Map<String, Object> getRiderList(String name, String phone, Integer status, Integer page, Integer size) {
-        Page<Rider> pageParam = new Page<>(page, size);
-        LambdaQueryWrapper<Rider> wrapper = new LambdaQueryWrapper<>();
+        Page<User> pageParam = new Page<>(page, size);
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        
+        // 只查询骑手角色的用户（role=2）
+        wrapper.eq(User::getRole, 2);
         
         if (name != null && !name.isEmpty()) {
-            wrapper.like(Rider::getName, name);
+            wrapper.like(User::getRealName, name);
         }
         if (phone != null && !phone.isEmpty()) {
-            wrapper.like(Rider::getPhone, phone);
+            wrapper.like(User::getPhone, phone);
         }
         if (status != null) {
-            wrapper.eq(Rider::getStatus, status);
+            wrapper.eq(User::getStatus, status);
         }
         
-        wrapper.orderByDesc(Rider::getCreateTime);
+        wrapper.orderByDesc(User::getCreateTime);
         
-        IPage<Rider> result = riderMapper.selectPage(pageParam, wrapper);
+        IPage<User> result = userMapper.selectPage(pageParam, wrapper);
         
-        List<Map<String, Object>> records = result.getRecords().stream().map(rider -> {
+        List<Map<String, Object>> records = result.getRecords().stream().map(user -> {
             Map<String, Object> map = new HashMap<>();
-            map.put("id", rider.getId());
-            map.put("avatar", rider.getAvatar());
-            map.put("nickname", rider.getNickname());
-            map.put("name", rider.getName());
-            map.put("phone", rider.getPhone());
-            map.put("status", rider.getStatus());
-            map.put("score", rider.getScore());
-            map.put("orderCount", rider.getOrderCount());
-            map.put("totalIncome", rider.getTotalIncome());
-            map.put("createTime", rider.getCreateTime());
+            map.put("id", user.getId());
+            map.put("avatar", user.getAvatar());
+            map.put("nickname", user.getNickname());
+            map.put("name", user.getRealName());
+            map.put("phone", user.getPhone());
+            map.put("status", user.getStatus());
+            map.put("score", user.getScore() != null ? user.getScore() : new BigDecimal("5.00"));
+            map.put("orderCount", user.getOrderCount() != null ? user.getOrderCount() : 0);
+            map.put("totalIncome", user.getTotalIncome() != null ? user.getTotalIncome() : BigDecimal.ZERO);
+            map.put("createTime", user.getCreateTime());
             return map;
         }).collect(Collectors.toList());
         
@@ -609,30 +614,30 @@ public class AdminServiceImpl implements AdminService {
     
     @Override
     public Map<String, Object> getRiderDetail(Long riderId) {
-        Rider rider = riderMapper.selectById(riderId);
-        if (rider == null) {
+        User user = userMapper.selectById(riderId);
+        if (user == null || user.getRole() != 2) {
             throw new BusinessException("骑手不存在");
         }
         
         Map<String, Object> map = new HashMap<>();
-        map.put("id", rider.getId());
-        map.put("avatar", rider.getAvatar());
-        map.put("nickname", rider.getNickname());
-        map.put("name", rider.getName());
-        map.put("phone", rider.getPhone());
-        map.put("idCard", rider.getIdCard());
-        map.put("idCardFront", rider.getIdCardFront());
-        map.put("idCardBack", rider.getIdCardBack());
-        map.put("status", rider.getStatus());
-        map.put("auditRemark", rider.getAuditRemark());
-        map.put("score", rider.getScore());
-        map.put("orderCount", rider.getOrderCount());
-        map.put("totalIncome", rider.getTotalIncome());
-        map.put("createTime", rider.getCreateTime());
+        map.put("id", user.getId());
+        map.put("avatar", user.getAvatar());
+        map.put("nickname", user.getNickname());
+        map.put("name", user.getRealName());
+        map.put("phone", user.getPhone());
+        map.put("idCard", user.getIdCard());
+        map.put("idCardFront", user.getIdCardFront());
+        map.put("idCardBack", user.getIdCardBack());
+        map.put("status", user.getStatus());
+        map.put("auditRemark", user.getAuditRemark());
+        map.put("score", user.getScore() != null ? user.getScore() : new BigDecimal("5.00"));
+        map.put("orderCount", user.getOrderCount() != null ? user.getOrderCount() : 0);
+        map.put("totalIncome", user.getTotalIncome() != null ? user.getTotalIncome() : BigDecimal.ZERO);
+        map.put("createTime", user.getCreateTime());
         
         // 查询钱包信息
         LambdaQueryWrapper<Wallet> walletWrapper = new LambdaQueryWrapper<>();
-        walletWrapper.eq(Wallet::getRiderId, riderId);
+        walletWrapper.eq(Wallet::getUserId, riderId);
         Wallet wallet = walletMapper.selectOne(walletWrapper);
         if (wallet != null) {
             BigDecimal balance = wallet.getBalance() != null ? wallet.getBalance() : BigDecimal.ZERO;
@@ -645,7 +650,7 @@ public class AdminServiceImpl implements AdminService {
         }
         
         log.info("获取骑手详情: riderId={}, avatar={}, idCardFront={}, idCardBack={}", 
-                riderId, rider.getAvatar(), rider.getIdCardFront(), rider.getIdCardBack());
+                riderId, user.getAvatar(), user.getIdCardFront(), user.getIdCardBack());
         
         return map;
     }
@@ -653,7 +658,7 @@ public class AdminServiceImpl implements AdminService {
     @Override
     public List<Map<String, Object>> getRiderWithdrawList(Long riderId) {
         LambdaQueryWrapper<WithdrawApply> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(WithdrawApply::getRiderId, riderId);
+        wrapper.eq(WithdrawApply::getUserId, riderId);
         wrapper.orderByDesc(WithdrawApply::getCreateTime);
         
         List<WithdrawApply> withdraws = withdrawApplyMapper.selectList(wrapper);
@@ -676,47 +681,43 @@ public class AdminServiceImpl implements AdminService {
         Long id = Long.valueOf(params.get("id").toString());
         Integer status = Integer.valueOf(params.get("status").toString());
         
-        Rider rider = riderMapper.selectById(id);
-        if (rider == null) {
+        User user = userMapper.selectById(id);
+        if (user == null || user.getRole() != 2) {
             throw new BusinessException("骑手不存在");
         }
         
-        rider.setStatus(status);
-        riderMapper.updateById(rider);
+        user.setStatus(status);
+        userMapper.updateById(user);
     }
     
     @Override
     @Transactional
     public void addRider(Map<String, Object> params) {
-        Rider rider = new Rider();
-        rider.setName(params.get("name").toString());
-        rider.setPhone(params.get("phone").toString());
-        rider.setNickname(params.getOrDefault("nickname", params.get("name")).toString());
+        User user = new User();
+        user.setRole(2); // 骑手角色
+        user.setRealName(params.get("name").toString());
+        user.setPhone(params.get("phone").toString());
+        user.setNickname(params.getOrDefault("nickname", params.get("name")).toString());
         
         if (params.containsKey("idCard")) {
-            rider.setIdCard(params.get("idCard").toString());
+            user.setIdCard(params.get("idCard").toString());
         }
         if (params.containsKey("avatar")) {
-            rider.setAvatar(params.get("avatar").toString());
+            user.setAvatar(params.get("avatar").toString());
         }
         
-        rider.setStatus(Integer.valueOf(params.getOrDefault("status", 0).toString()));
-        rider.setScore(new BigDecimal(params.getOrDefault("score", "5.00").toString()));
-        rider.setOrderCount(0);
-        rider.setTotalIncome(BigDecimal.ZERO);
+        user.setStatus(Integer.valueOf(params.getOrDefault("status", 0).toString()));
+        user.setScore(new BigDecimal(params.getOrDefault("score", "5.00").toString()));
+        user.setOrderCount(0);
+        user.setTotalIncome(BigDecimal.ZERO);
         
-        riderMapper.insert(rider);
+        userMapper.insert(user);
         
         // 创建钱包
         Wallet wallet = new Wallet();
-        wallet.setRiderId(rider.getId());
-        wallet.setUserId(rider.getId());
+        wallet.setUserId(user.getId());
         wallet.setBalance(BigDecimal.ZERO);
         wallet.setTotalIncome(BigDecimal.ZERO);
-        wallet.setPendingAmount(BigDecimal.ZERO);
-        wallet.setSettledAmount(BigDecimal.ZERO);
-        wallet.setWithdrawableAmount(BigDecimal.ZERO);
-        wallet.setTotalAmount(BigDecimal.ZERO);
         walletMapper.insert(wallet);
     }
     
@@ -724,44 +725,44 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void updateRider(Map<String, Object> params) {
         Long id = Long.valueOf(params.get("id").toString());
-        Rider rider = riderMapper.selectById(id);
-        if (rider == null) {
+        User user = userMapper.selectById(id);
+        if (user == null || user.getRole() != 2) {
             throw new BusinessException("骑手不存在");
         }
         
         if (params.containsKey("name")) {
-            rider.setName(params.get("name").toString());
+            user.setRealName(params.get("name").toString());
         }
         if (params.containsKey("nickname")) {
-            rider.setNickname(params.get("nickname").toString());
+            user.setNickname(params.get("nickname").toString());
         }
         if (params.containsKey("phone")) {
-            rider.setPhone(params.get("phone").toString());
+            user.setPhone(params.get("phone").toString());
         }
         if (params.containsKey("idCard")) {
-            rider.setIdCard(params.get("idCard").toString());
+            user.setIdCard(params.get("idCard").toString());
         }
         if (params.containsKey("avatar")) {
-            rider.setAvatar(params.get("avatar").toString());
+            user.setAvatar(params.get("avatar").toString());
         }
         if (params.containsKey("status")) {
-            rider.setStatus(Integer.valueOf(params.get("status").toString()));
+            user.setStatus(Integer.valueOf(params.get("status").toString()));
         }
         if (params.containsKey("score")) {
-            rider.setScore(new BigDecimal(params.get("score").toString()));
+            user.setScore(new BigDecimal(params.get("score").toString()));
         }
         
-        riderMapper.updateById(rider);
+        userMapper.updateById(user);
     }
     
     @Override
     @Transactional
     public void deleteRider(Long id) {
-        Rider rider = riderMapper.selectById(id);
-        if (rider == null) {
+        User user = userMapper.selectById(id);
+        if (user == null || user.getRole() != 2) {
             throw new BusinessException("骑手不存在");
         }
-        riderMapper.deleteById(id);
+        userMapper.deleteById(id);
     }
     
     @Override
@@ -855,10 +856,19 @@ public class AdminServiceImpl implements AdminService {
         map.put("deliveryFee", order.getDeliveryFee());
         map.put("status", order.getStatus());
         map.put("statusText", getStatusText(order.getStatus()));
-        map.put("address", order.getAddress());
         map.put("remark", order.getRemark());
         map.put("createTime", order.getCreateTime());
         map.put("finishTime", null);
+        
+        // 优化说明：从address表查询收货地址信息
+        if (order.getAddressId() != null) {
+            Address address = addressMapper.selectById(order.getAddressId());
+            if (address != null) {
+                map.put("address", address.getAddress());
+                map.put("receiverName", address.getName());
+                map.put("receiverPhone", address.getPhone());
+            }
+        }
         
         // 查询用户信息
         User user = userMapper.selectById(order.getUserId());
@@ -1179,19 +1189,19 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void approveRiderCertification(Long riderId) {
-        Rider rider = riderMapper.selectById(riderId);
-        if (rider == null) {
+        User user = userMapper.selectById(riderId);
+        if (user == null || user.getRole() != 2) {
             throw new BusinessException("骑手不存在");
         }
         
-        if (rider.getStatus() != 0) {
+        if (user.getStatus() != 0) {
             throw new BusinessException("骑手状态不是待审核");
         }
         
         // 更新状态为正常
-        rider.setStatus(1);
-        rider.setAuditRemark("审核通过");
-        riderMapper.updateById(rider);
+        user.setStatus(1);
+        user.setAuditRemark("审核通过");
+        userMapper.updateById(user);
         
         log.info("骑手{}认证审核通过", riderId);
     }
@@ -1199,19 +1209,19 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void rejectRiderCertification(Long riderId, String remark) {
-        Rider rider = riderMapper.selectById(riderId);
-        if (rider == null) {
+        User user = userMapper.selectById(riderId);
+        if (user == null || user.getRole() != 2) {
             throw new BusinessException("骑手不存在");
         }
         
-        if (rider.getStatus() != 0) {
+        if (user.getStatus() != 0) {
             throw new BusinessException("骑手状态不是待审核");
         }
         
         // 更新状态为未认证，允许重新提交
-        rider.setStatus(3);
-        rider.setAuditRemark(remark);
-        riderMapper.updateById(rider);
+        user.setStatus(3);
+        user.setAuditRemark(remark);
+        userMapper.updateById(user);
         
         log.info("骑手{}认证审核拒绝，原因：{}", riderId, remark);
     }

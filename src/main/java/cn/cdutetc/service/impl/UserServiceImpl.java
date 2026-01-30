@@ -4,21 +4,28 @@ import cn.cdutetc.common.exception.BusinessException;
 import cn.cdutetc.common.util.JwtUtil;
 import cn.cdutetc.dto.UserLoginDTO;
 import cn.cdutetc.entity.User;
+import cn.cdutetc.entity.Wallet;
 import cn.cdutetc.mapper.UserMapper;
+import cn.cdutetc.mapper.WalletMapper;
 import cn.cdutetc.service.UserService;
 import cn.cdutetc.vo.UserInfoVO;
 import cn.cdutetc.vo.UserLoginVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.util.Map;
 
 /**
  * 用户服务实现
+ * 优化说明：合并骑手相关逻辑
  */
 @Slf4j
 @Service
@@ -28,6 +35,9 @@ public class UserServiceImpl implements UserService {
     private UserMapper userMapper;
     
     @Autowired
+    private WalletMapper walletMapper;
+    
+    @Autowired
     private JwtUtil jwtUtil;
     
     @Override
@@ -35,73 +45,73 @@ public class UserServiceImpl implements UserService {
         log.info("========== 用户登录请求开始 ==========");
         log.info("接收到的参数 - code: {}, nickname: {}", loginDTO.getCode(), loginDTO.getNickname());
         
-        // TODO: 生产环境必须调用微信 API 获取真实 openid
-        // API: https://api.weixin.qq.com/sns/jscode2session
-        // 参数: appid, secret, js_code, grant_type=authorization_code
-        
         String openid;
         
-        // 开发阶段的临时方案：
-        // 1. 如果传入的是已保存的 openid（以 "openid_" 开头），直接使用
-        // 2. 如果是测试账号（以 "test_" 或 "wx_" 开头），直接使用
-        // 3. 否则，基于昵称生成固定的 openid（确保同一用户每次登录 openid 相同）
-        
         if (loginDTO.getCode().startsWith("openid_")) {
-            // 前端传入的是已保存的 openid
             openid = loginDTO.getCode();
             log.info("✓ 识别为已保存的 openid: {}", openid);
         } else if (loginDTO.getCode().startsWith("test_") || loginDTO.getCode().startsWith("wx_")) {
-            // 测试账号
             openid = loginDTO.getCode();
             log.info("✓ 识别为测试账号: {}", openid);
         } else {
-            // 基于昵称生成固定的 openid（开发阶段临时方案）
-            // 注意：这样同一昵称的用户会被识别为同一人
             String md5Hash = getMD5(loginDTO.getNickname());
             openid = "openid_" + md5Hash;
-            log.info("✓ 首次登录，基于昵称生成 openid");
-            log.info("  - 昵称: {}", loginDTO.getNickname());
-            log.info("  - MD5: {}", md5Hash);
-            log.info("  - 生成的 openid: {}", openid);
+            log.info("✓ 首次登录，基于昵称生成 openid: {}", openid);
         }
         
-        // 查询用户是否存在
-        log.info("查询数据库中是否存在该 openid...");
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(User::getOpenid, openid);
         User user = userMapper.selectOne(wrapper);
         
-        // 如果用户不存在，创建新用户
         if (user == null) {
             log.info("✗ 用户不存在，创建新用户");
-            user = new User();
-            user.setOpenid(openid);
-            user.setNickname(loginDTO.getNickname());
-            user.setAvatar(loginDTO.getAvatar());
-            user.setRole(1); // 默认角色：学生
-            user.setStatus(0); // 默认状态：正常
-            userMapper.insert(user);
-            
-            log.info("✓ 新用户创建成功: id={}, openid={}, nickname={}", user.getId(), openid, loginDTO.getNickname());
+            try {
+                user = new User();
+                user.setOpenid(openid);
+                user.setNickname(loginDTO.getNickname());
+                user.setAvatar(loginDTO.getAvatar());
+                user.setRole(1);
+                user.setStatus(0);
+                userMapper.insert(user);
+                log.info("✓ 新用户创建成功: id={}", user.getId());
+            } catch (Exception e) {
+                // 处理并发插入或已删除用户导致的重复键异常
+                if (e.getMessage() != null && e.getMessage().contains("Duplicate entry")) {
+                    log.warn("⚠ 检测到重复键异常，可能是并发插入或用户已被逻辑删除");
+                    
+                    // 尝试恢复已删除的用户
+                    int restoreCount = userMapper.restoreUserByOpenid(openid, loginDTO.getNickname(), loginDTO.getAvatar());
+                    
+                    if (restoreCount > 0) {
+                        log.info("✓ 用户恢复成功，重新查询用户信息");
+                        user = userMapper.selectOne(wrapper);
+                    } else {
+                        // 如果恢复失败，可能是并发插入，再次查询
+                        log.warn("⚠ 恢复失败，尝试重新查询（可能是并发插入）");
+                        user = userMapper.selectOne(wrapper);
+                        if (user != null) {
+                            log.info("✓ 重新查询成功，更新用户信息");
+                            user.setNickname(loginDTO.getNickname());
+                            user.setAvatar(loginDTO.getAvatar());
+                            userMapper.updateById(user);
+                        } else {
+                            log.error("✗ 无法找到或恢复用户");
+                            throw e;
+                        }
+                    }
+                } else {
+                    throw e;
+                }
+            }
         } else {
             log.info("✓ 用户已存在，更新用户信息");
-            log.info("  - 用户ID: {}", user.getId());
-            log.info("  - 原昵称: {} -> 新昵称: {}", user.getNickname(), loginDTO.getNickname());
-            log.info("  - openid: {}", openid);
-            
-            // 更新用户信息
             user.setNickname(loginDTO.getNickname());
             user.setAvatar(loginDTO.getAvatar());
             userMapper.updateById(user);
-            
-            log.info("✓ 用户信息更新成功");
         }
         
-        // 生成 Token
         String token = jwtUtil.generateToken(user.getId(), user.getRole());
-        log.info("✓ Token 生成成功");
         
-        // 构造返回结果
         UserLoginVO loginVO = new UserLoginVO();
         loginVO.setToken(token);
         
@@ -109,11 +119,7 @@ public class UserServiceImpl implements UserService {
         BeanUtils.copyProperties(user, userInfoVO);
         loginVO.setUserInfo(userInfoVO);
         
-        log.info("========== 登录成功，返回数据 ==========");
-        log.info("返回的用户信息 - id: {}, openid: {}, nickname: {}", 
-                userInfoVO.getId(), userInfoVO.getOpenid(), userInfoVO.getNickname());
-        log.info("==========================================");
-        
+        log.info("========== 登录成功 ==========");
         return loginVO;
     }
     
@@ -132,55 +138,153 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserInfoVO updateUserInfo(Long userId, Map<String, Object> params) {
         log.info("========== 更新用户信息 ==========");
-        log.info("用户ID: {}", userId);
-        log.info("更新参数: {}", params);
+        log.info("用户ID: {}, 更新参数: {}", userId, params);
         
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
         
-        log.info("更新前 - 昵称: {}, 头像: {}", user.getNickname(), user.getAvatar());
-        
-        // 更新昵称
         if (params.containsKey("nickname")) {
             user.setNickname((String) params.get("nickname"));
         }
-        
-        // 更新头像
         if (params.containsKey("avatar")) {
-            String newAvatar = (String) params.get("avatar");
-            log.info("更新头像: {} -> {}", user.getAvatar(), newAvatar);
-            user.setAvatar(newAvatar);
+            user.setAvatar((String) params.get("avatar"));
         }
-        
-        // 更新手机号
         if (params.containsKey("phone")) {
             user.setPhone((String) params.get("phone"));
         }
         
-        // 执行数据库更新
-        int updateResult = userMapper.updateById(user);
-        log.info("数据库更新结果: {}", updateResult > 0 ? "成功" : "失败");
+        userMapper.updateById(user);
         
-        // 重新从数据库查询，确保返回最新数据
         User updatedUser = userMapper.selectById(userId);
-        log.info("更新后 - 昵称: {}, 头像: {}", updatedUser.getNickname(), updatedUser.getAvatar());
-        
-        // 返回更新后的用户信息
         UserInfoVO userInfoVO = new UserInfoVO();
         BeanUtils.copyProperties(updatedUser, userInfoVO);
         
-        log.info("返回的用户信息 - ID: {}, 昵称: {}, 头像: {}", 
-                userInfoVO.getId(), userInfoVO.getNickname(), userInfoVO.getAvatar());
         log.info("====================================");
-        
         return userInfoVO;
+    }
+    
+    // ========== 骑手相关方法实现 ==========
+    
+    @Override
+    @Transactional
+    public void applyRiderCertification(Long userId, Map<String, Object> params) {
+        log.info("========== 骑手认证申请 ==========");
+        log.info("用户ID: {}, 认证信息: {}", userId, params);
+        
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        
+        // 更新骑手认证信息
+        user.setRealName((String) params.get("realName"));
+        user.setPhone((String) params.get("phone"));
+        user.setIdCard((String) params.get("idCard"));
+        user.setIdCardFront((String) params.get("idCardFront"));
+        user.setIdCardBack((String) params.get("idCardBack"));
+        user.setRole(2); // 设置为骑手角色
+        user.setStatus(0); // 设置为待审核状态（0=待审核）
+        
+        userMapper.updateById(user);
+        
+        // 创建钱包
+        Wallet existWallet = walletMapper.selectByUserId(userId);
+        if (existWallet == null) {
+            Wallet wallet = new Wallet();
+            wallet.setUserId(userId);
+            wallet.setBalance(BigDecimal.ZERO);
+            wallet.setTotalIncome(BigDecimal.ZERO);
+            walletMapper.insert(wallet);
+            log.info("✓ 已创建骑手钱包");
+        }
+        
+        log.info("✓ 骑手认证申请提交成功，状态设置为待审核(0)");
+    }
+    
+    @Override
+    public UserInfoVO getRiderInfo(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        
+        // 如果用户还不是骑手角色，返回基本信息（状态为3-未认证）
+        if (user.getRole() != 2) {
+            UserInfoVO userInfoVO = new UserInfoVO();
+            BeanUtils.copyProperties(user, userInfoVO);
+            userInfoVO.setStatus(3); // 未认证状态
+            return userInfoVO;
+        }
+        
+        UserInfoVO userInfoVO = new UserInfoVO();
+        BeanUtils.copyProperties(user, userInfoVO);
+        return userInfoVO;
+    }
+    
+    @Override
+    public IPage<UserInfoVO> getRiderList(Integer status, Integer page, Integer size) {
+        Page<User> pageParam = new Page<>(page, size);
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getRole, 2); // 只查询骑手
+        
+        if (status != null) {
+            wrapper.eq(User::getStatus, status);
+        }
+        
+        wrapper.orderByDesc(User::getCreateTime);
+        
+        IPage<User> userPage = userMapper.selectPage(pageParam, wrapper);
+        
+        // 转换为VO
+        IPage<UserInfoVO> voPage = userPage.convert(user -> {
+            UserInfoVO vo = new UserInfoVO();
+            BeanUtils.copyProperties(user, vo);
+            return vo;
+        });
+        
+        return voPage;
+    }
+    
+    @Override
+    @Transactional
+    public void auditRiderCertification(Long userId, Integer status, String remark) {
+        log.info("========== 审核骑手认证 ==========");
+        log.info("用户ID: {}, 审核状态: {}, 备注: {}", userId, status, remark);
+        
+        User user = userMapper.selectById(userId);
+        if (user == null || user.getRole() != 2) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        if (status == 1) {
+            // 审核通过
+            user.setStatus(1); // 已认证状态
+            user.setAuditRemark("审核通过");
+        } else {
+            // 审核拒绝
+            user.setStatus(3); // 未认证状态（允许重新提交）
+            user.setAuditRemark(remark);
+        }
+        
+        userMapper.updateById(user);
+        log.info("✓ 骑手认证审核完成");
+    }
+    
+    @Override
+    public void updateRiderStatus(Long userId, Integer status) {
+        User user = userMapper.selectById(userId);
+        if (user == null || user.getRole() != 2) {
+            throw new BusinessException("骑手不存在");
+        }
+        
+        user.setStatus(status);
+        userMapper.updateById(user);
     }
     
     /**
      * 计算字符串的 MD5 值
-     * 注意：这只是临时方案，生产环境必须调用微信接口获取真实 openid
      */
     private String getMD5(String str) {
         try {

@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 
 /**
  * 订单表（表名为 MySQL 保留字 order）
+ * 优化说明：移除冗余快照字段，通过JOIN查询获取关联信息
  */
 @Data
 @TableName("`order`")
@@ -20,28 +21,15 @@ public class Order {
     private Long merchantId;
     private Long riderId;
     private Long addressId;
-    private BigDecimal totalAmount;
     private BigDecimal goodsAmount;
     private BigDecimal deliveryFee;
-    private BigDecimal payAmount;
-    private String address;
+    private BigDecimal totalAmount;
     private String remark;
     private Integer status;     // 1-待接单 2-待出餐 3-待配送 4-配送中 5-已完成 6-已取消
     private LocalDateTime payTime;
     private LocalDateTime acceptTime;
     private LocalDateTime deliveryTime;
     private LocalDateTime completeTime;
-    
-    // 冗余字段，用于订单详情展示
-    private String userName;
-    private String merchantName;
-    private String merchantAddress;
-    private String merchantPhone;
-    private String receiverName;
-    private String receiverPhone;
-    private String receiverAddress;
-    private String riderName;
-    private String riderPhone;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;

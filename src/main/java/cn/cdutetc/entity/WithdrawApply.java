@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 
 /**
  * 骑手提现申请表
+ * 优化说明：统一使用userId，移除riderId
  */
 @Data
 @TableName("withdraw_apply")
@@ -15,8 +16,7 @@ public class WithdrawApply {
 
     @TableId(type = IdType.AUTO)
     private Long id;
-    private Long riderId;
-    private Long userId;
+    private Long userId;       // 用户ID（骑手）
     private BigDecimal amount;
     private String account;
     private Integer accountType;

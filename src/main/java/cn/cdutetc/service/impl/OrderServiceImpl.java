@@ -84,23 +84,15 @@ public class OrderServiceImpl implements OrderService {
         // 计算订单总额
         BigDecimal totalAmount = goodsAmount.add(orderDTO.getDeliveryFee());
         
-        // 创建订单
+        // 创建订单（优化说明：移除冗余快照字段，改用JOIN查询）
         Order order = new Order();
         order.setOrderNo(OrderNoUtil.generateOrderNo());
         order.setUserId(userId);
-        order.setUserName(user.getNickname());
         order.setMerchantId(orderDTO.getMerchantId());
-        order.setMerchantName(merchant.getName());
-        order.setMerchantAddress(merchant.getAddress());
-        order.setMerchantPhone(merchant.getPhone());
-        order.setAddressId(orderDTO.getAddressId()); // 设置地址ID
-        order.setReceiverName(address.getName());
-        order.setReceiverPhone(address.getPhone());
-        order.setReceiverAddress(address.getAddress());
+        order.setAddressId(orderDTO.getAddressId());
         order.setGoodsAmount(goodsAmount);
         order.setDeliveryFee(orderDTO.getDeliveryFee());
         order.setTotalAmount(totalAmount);
-        order.setPayAmount(totalAmount); // 设置实付金额（与总金额相同）
         order.setStatus(1); // 待接单
         order.setRemark(orderDTO.getRemark());
         
@@ -153,15 +145,15 @@ public class OrderServiceImpl implements OrderService {
             OrderListVO vo = new OrderListVO();
             vo.setId(order.getId());
             vo.setOrderNo(order.getOrderNo());
-            vo.setMerchantName(order.getMerchantName());
             vo.setTotalAmount(order.getTotalAmount());
             vo.setStatus(order.getStatus());
             vo.setStatusText(getStatusText(order.getStatus()));
             vo.setCreateTime(order.getCreateTime());
             
-            // 查询商家logo
+            // 优化说明：从商家表查询最新信息，而不是使用订单快照
             Merchant merchant = merchantMapper.selectById(order.getMerchantId());
             if (merchant != null) {
+                vo.setMerchantName(merchant.getName());
                 vo.setMerchantLogo(merchant.getLogo());
             }
             

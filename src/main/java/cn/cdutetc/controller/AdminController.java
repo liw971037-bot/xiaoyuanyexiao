@@ -157,18 +157,21 @@ public class AdminController {
                                    @RequestParam(required = false) Integer status,
                                    @RequestParam(defaultValue = "1") Integer page,
                                    @RequestParam(defaultValue = "10") Integer size) {
+        // 优化说明：改为查询role=2的用户
         return Result.ok(adminService.getRiderList(name, phone, status, page, size));
     }
     
     @ApiOperation("获取骑手详情")
     @GetMapping("/rider/{riderId}")
     public Result<?> getRiderDetail(@PathVariable Long riderId) {
+        // 优化说明：riderId即为userId
         return Result.ok(adminService.getRiderDetail(riderId));
     }
     
     @ApiOperation("获取骑手提现记录")
     @GetMapping("/rider/{riderId}/withdraw")
     public Result<?> getRiderWithdrawList(@PathVariable Long riderId) {
+        // 优化说明：riderId即为userId
         return Result.ok(adminService.getRiderWithdrawList(riderId));
     }
     
@@ -182,17 +185,19 @@ public class AdminController {
     @ApiOperation("审核骑手认证（通过）")
     @PostMapping("/rider/audit/approve")
     public Result<?> approveRiderCertification(@RequestBody Map<String, Object> params) {
-        Long riderId = Long.valueOf(params.get("id").toString());
-        adminService.approveRiderCertification(riderId);
+        // 优化说明：参数改为userId
+        Long userId = Long.valueOf(params.get("id").toString());
+        adminService.approveRiderCertification(userId);
         return Result.ok();
     }
     
     @ApiOperation("审核骑手认证（拒绝）")
     @PostMapping("/rider/audit/reject")
     public Result<?> rejectRiderCertification(@RequestBody Map<String, Object> params) {
-        Long riderId = Long.valueOf(params.get("id").toString());
+        // 优化说明：参数改为userId
+        Long userId = Long.valueOf(params.get("id").toString());
         String remark = params.get("remark") != null ? params.get("remark").toString() : "审核不通过";
-        adminService.rejectRiderCertification(riderId, remark);
+        adminService.rejectRiderCertification(userId, remark);
         return Result.ok();
     }
     

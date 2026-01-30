@@ -14,7 +14,6 @@ public class Merchant {
 
     @TableId(type = IdType.AUTO)
     private Long id;
-    private Long userId;
     private String account;
     private String password;
     private String name;

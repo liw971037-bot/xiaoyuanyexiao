@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 
 /**
  * 钱包流水表
+ * 优化说明：统一使用userId，移除walletId和orderNo
  */
 @Data
 @TableName("wallet_flow")
@@ -15,12 +16,11 @@ public class WalletFlow {
 
     @TableId(type = IdType.AUTO)
     private Long id;
-    private Long walletId;
-    private Long orderId;
-    private String orderNo;
+    private Long userId;       // 用户ID（骑手）
+    private Long orderId;      // 订单ID
     private Integer type;      // 1-收入 2-提现
     private BigDecimal amount;
-    private Integer status;    // 0-待结算 1-已结算 2-已提现
+    private Integer status;    // 0-待结算 1-已结算
     private String remark;
 
     @TableField(fill = FieldFill.INSERT)
