@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -55,8 +56,31 @@ public class RiderServiceImpl implements RiderService {
     
     @Override
     public UserLoginVO login(UserLoginDTO loginDTO) {
-        // 注意：实际项目中需要调用微信接口获取 openid
-        String openid = "rider_" + loginDTO.getCode();
+        // TODO: 生产环境必须调用微信 API 获取真实 openid
+        // API: https://api.weixin.qq.com/sns/jscode2session
+        // 参数: appid, secret, js_code, grant_type=authorization_code
+        
+        String openid;
+        
+        // 开发阶段的临时方案：
+        // 1. 如果传入的是已保存的 openid（以 "openid_" 开头），直接使用
+        // 2. 如果是测试账号（以 "test_" 或 "rider_" 开头），直接使用
+        // 3. 否则，基于昵称生成固定的 openid（确保同一用户每次登录 openid 相同）
+        
+        if (loginDTO.getCode().startsWith("openid_")) {
+            // 前端传入的是已保存的 openid
+            openid = loginDTO.getCode();
+            log.info("使用已保存的 openid: {}", openid);
+        } else if (loginDTO.getCode().startsWith("test_") || loginDTO.getCode().startsWith("rider_")) {
+            // 测试账号
+            openid = loginDTO.getCode();
+            log.info("使用测试账号: {}", openid);
+        } else {
+            // 基于昵称生成固定的 openid（开发阶段临时方案）
+            // 注意：这样同一昵称的用户会被识别为同一人
+            openid = "openid_" + getMD5(loginDTO.getNickname());
+            log.info("基于昵称生成 openid: nickname={}, openid={}", loginDTO.getNickname(), openid);
+        }
         
         // 查询骑手是否存在
         LambdaQueryWrapper<Rider> wrapper = new LambdaQueryWrapper<>();
@@ -75,6 +99,8 @@ public class RiderServiceImpl implements RiderService {
             rider.setTotalIncome(BigDecimal.ZERO);
             riderMapper.insert(rider);
             
+            log.info("创建新骑手: id={}, openid={}, nickname={}", rider.getId(), openid, loginDTO.getNickname());
+            
             // 创建钱包
             Wallet wallet = new Wallet();
             wallet.setRiderId(rider.getId());
@@ -91,6 +117,8 @@ public class RiderServiceImpl implements RiderService {
             rider.setNickname(loginDTO.getNickname());
             rider.setAvatar(loginDTO.getAvatar());
             riderMapper.updateById(rider);
+            
+            log.info("骑手已存在，更新信息: id={}, openid={}, status={}", rider.getId(), openid, rider.getStatus());
         }
         
         // 生成 Token
@@ -521,6 +549,25 @@ public class RiderServiceImpl implements RiderService {
         statusMap.put(5, "已完成");
         statusMap.put(6, "已取消");
         return statusMap.getOrDefault(status, "未知");
+    }
+    
+    /**
+     * 计算字符串的 MD5 值
+     * 注意：这只是临时方案，生产环境必须调用微信接口获取真实 openid
+     */
+    private String getMD5(String str) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("MD5");
+            byte[] bytes = md.digest(str.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : bytes) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            log.error("MD5 计算失败", e);
+            return str;
+        }
     }
 }
 
