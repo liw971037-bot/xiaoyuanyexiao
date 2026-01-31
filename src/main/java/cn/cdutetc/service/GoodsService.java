@@ -22,5 +22,12 @@ public interface GoodsService {
      * @return 商品详情
      */
     GoodsVO getGoodsDetail(Long goodsId);
+    
+    /**
+     * 搜索商品
+     * @param keyword 搜索关键词
+     * @return 商品列表
+     */
+    List<GoodsVO> searchGoods(String keyword);
 }
 

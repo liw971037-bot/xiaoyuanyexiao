@@ -42,5 +42,12 @@ public class MerchantController {
         List<GoodsCategoryVO> list = merchantService.getCategoryList(merchantId);
         return Result.ok(list);
     }
+    
+    @ApiOperation("搜索商家")
+    @GetMapping("/search")
+    public Result<List<MerchantVO>> searchMerchants(@RequestParam String keyword) {
+        List<MerchantVO> list = merchantService.searchMerchants(keyword);
+        return Result.ok(list);
+    }
 }
 

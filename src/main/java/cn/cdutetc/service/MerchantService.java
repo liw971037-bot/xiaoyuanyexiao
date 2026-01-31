@@ -29,5 +29,12 @@ public interface MerchantService {
      * @return 分类列表
      */
     List<GoodsCategoryVO> getCategoryList(Long merchantId);
+    
+    /**
+     * 搜索商家
+     * @param keyword 搜索关键词
+     * @return 商家列表
+     */
+    List<MerchantVO> searchMerchants(String keyword);
 }
 

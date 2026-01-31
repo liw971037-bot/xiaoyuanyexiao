@@ -201,12 +201,36 @@ public class OrderServiceImpl implements OrderService {
         BeanUtils.copyProperties(order, vo);
         vo.setStatusText(getStatusText(order.getStatus()));
         
-        // 查询商家最新信息（logo 和 phone）
+        // 查询用户信息
+        User user = userMapper.selectById(order.getUserId());
+        if (user != null) {
+            vo.setUserName(user.getNickname());
+        }
+        
+        // 查询商家信息
         Merchant merchant = merchantMapper.selectById(order.getMerchantId());
         if (merchant != null) {
+            vo.setMerchantName(merchant.getName());
             vo.setMerchantLogo(merchant.getLogo());
-            // 使用商家表的最新电话，而不是订单快照中的电话
+            vo.setMerchantAddress(merchant.getAddress());
             vo.setMerchantPhone(merchant.getPhone());
+        }
+        
+        // 查询配送地址信息
+        Address address = addressMapper.selectById(order.getAddressId());
+        if (address != null) {
+            vo.setReceiverName(address.getName());
+            vo.setReceiverPhone(address.getPhone());
+            vo.setReceiverAddress(address.getAddress());
+        }
+        
+        // 查询骑手信息（如果有）
+        if (order.getRiderId() != null) {
+            User rider = userMapper.selectById(order.getRiderId());
+            if (rider != null) {
+                vo.setRiderName(rider.getRealName());
+                vo.setRiderPhone(rider.getPhone());
+            }
         }
         
         // 查询订单明细
@@ -217,6 +241,7 @@ public class OrderServiceImpl implements OrderService {
         List<OrderDetailVO.OrderItemVO> itemVOList = orderItems.stream().map(item -> {
             OrderDetailVO.OrderItemVO itemVO = new OrderDetailVO.OrderItemVO();
             BeanUtils.copyProperties(item, itemVO);
+            itemVO.setSubtotal(item.getTotalPrice());
             return itemVO;
         }).collect(Collectors.toList());
         

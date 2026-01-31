@@ -68,5 +68,22 @@ public class MerchantServiceImpl implements MerchantService {
             return vo;
         }).collect(Collectors.toList());
     }
+    
+    @Override
+    public List<MerchantVO> searchMerchants(String keyword) {
+        LambdaQueryWrapper<Merchant> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Merchant::getStatus, 1); // 只查询正常状态的商家
+        wrapper.and(w -> w.like(Merchant::getName, keyword)
+                .or().like(Merchant::getAddress, keyword));
+        wrapper.orderByDesc(Merchant::getCreateTime);
+        
+        List<Merchant> merchants = merchantMapper.selectList(wrapper);
+        
+        return merchants.stream().map(merchant -> {
+            MerchantVO vo = new MerchantVO();
+            BeanUtils.copyProperties(merchant, vo);
+            return vo;
+        }).collect(Collectors.toList());
+    }
 }
 

@@ -24,6 +24,11 @@ public class GoodsVO {
     private Long merchantId;
     
     /**
+     * 商家名称
+     */
+    private String merchantName;
+    
+    /**
      * 商品名称
      */
     private String name;

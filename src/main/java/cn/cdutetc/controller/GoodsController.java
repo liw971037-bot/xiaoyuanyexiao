@@ -36,5 +36,12 @@ public class GoodsController {
         GoodsVO goods = goodsService.getGoodsDetail(goodsId);
         return Result.ok(goods);
     }
+    
+    @ApiOperation("搜索商品")
+    @GetMapping("/search")
+    public Result<List<GoodsVO>> searchGoods(@RequestParam String keyword) {
+        List<GoodsVO> list = goodsService.searchGoods(keyword);
+        return Result.ok(list);
+    }
 }
 
