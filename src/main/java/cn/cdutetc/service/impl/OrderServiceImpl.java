@@ -84,6 +84,14 @@ public class OrderServiceImpl implements OrderService {
             goodsAmount = goodsAmount.add(itemAmount);
         }
         
+        // 验证是否达到起送价
+        if (merchant.getMinPrice() != null && merchant.getMinPrice() > 0) {
+            BigDecimal minPrice = new BigDecimal(merchant.getMinPrice());
+            if (goodsAmount.compareTo(minPrice) < 0) {
+                throw new BusinessException("订单金额未达到起送价，起送价为：¥" + minPrice);
+            }
+        }
+        
         // 计算订单总额
         BigDecimal totalAmount = goodsAmount.add(orderDTO.getDeliveryFee());
         
