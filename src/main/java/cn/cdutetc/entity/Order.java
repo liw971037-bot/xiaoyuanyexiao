@@ -24,6 +24,7 @@ public class Order {
     private BigDecimal goodsAmount;
     private BigDecimal deliveryFee;
     private BigDecimal totalAmount;
+    private BigDecimal commissionAmount;  // 平台抽成金额
     private String remark;
     private Integer status;     // 1-待接单 2-待出餐 3-待配送 4-配送中 5-已完成 6-已取消
     private LocalDateTime payTime;

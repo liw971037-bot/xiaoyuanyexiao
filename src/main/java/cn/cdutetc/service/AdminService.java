@@ -172,13 +172,17 @@ public interface AdminService {
     void deleteOrder(Long id);
     
     /**
-     * 获取基础设置
+     * 获取基础设置（已废弃，system_config表已删除）
+     * @deprecated 配置项已迁移到其他位置
      */
+    @Deprecated
     Map<String, Object> getBasicSettings();
     
     /**
-     * 保存基础设置
+     * 保存基础设置（已废弃，system_config表已删除）
+     * @deprecated 配置项已迁移到其他位置
      */
+    @Deprecated
     void saveBasicSettings(Map<String, Object> params);
     
     /**
@@ -230,5 +234,15 @@ public interface AdminService {
      * 更新轮播图状态
      */
     void updateBannerStatus(Map<String, Object> params);
+    
+    /**
+     * 获取平台配置
+     */
+    Map<String, Object> getPlatformConfig();
+    
+    /**
+     * 更新平台配置
+     */
+    void updatePlatformConfig(Map<String, Object> params);
 }
 

@@ -267,17 +267,22 @@ public class AdminController {
         return Result.ok();
     }
     
-    @ApiOperation("获取基础设置")
+    @ApiOperation("获取基础设置（已废弃）")
     @GetMapping("/settings/basic")
+    @Deprecated
     public Result<?> getBasicSettings() {
+        // 基础设置功能已移除（system_config表已删除）
+        // 保留接口避免前端报错，返回提示信息
         return Result.ok(adminService.getBasicSettings());
     }
     
-    @ApiOperation("保存基础设置")
+    @ApiOperation("保存基础设置（已废弃）")
     @PostMapping("/settings/basic")
+    @Deprecated
     public Result<?> saveBasicSettings(@RequestBody Map<String, Object> params) {
+        // 基础设置功能已移除，不做任何操作
         adminService.saveBasicSettings(params);
-        return Result.ok();
+        return Result.ok("基础设置功能已移除");
     }
     
     @ApiOperation("获取公告列表")
@@ -347,6 +352,19 @@ public class AdminController {
     @PostMapping("/banner/status")
     public Result<?> updateBannerStatus(@RequestBody Map<String, Object> params) {
         adminService.updateBannerStatus(params);
+        return Result.ok();
+    }
+    
+    @ApiOperation("获取平台配置")
+    @GetMapping("/platform/config")
+    public Result<?> getPlatformConfig() {
+        return Result.ok(adminService.getPlatformConfig());
+    }
+    
+    @ApiOperation("更新平台配置")
+    @PostMapping("/platform/config")
+    public Result<?> updatePlatformConfig(@RequestBody Map<String, Object> params) {
+        adminService.updatePlatformConfig(params);
         return Result.ok();
     }
 }

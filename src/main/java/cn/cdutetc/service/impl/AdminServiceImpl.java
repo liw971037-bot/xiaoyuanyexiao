@@ -49,13 +49,13 @@ public class AdminServiceImpl implements AdminService {
     private OrderItemMapper orderItemMapper;
     
     @Autowired
+    private PlatformConfigMapper platformConfigMapper;
+    
+    @Autowired
     private WalletMapper walletMapper;
     
     @Autowired
     private WithdrawApplyMapper withdrawApplyMapper;
-    
-    @Autowired
-    private SystemConfigMapper systemConfigMapper;
     
     @Autowired
     private NoticeMapper noticeMapper;
@@ -921,54 +921,25 @@ public class AdminServiceImpl implements AdminService {
         orderMapper.deleteById(id);
     }
     
+    // 基础设置功能已删除（system_config表已删除）
+    // 配置项说明：
+    // - 配送费：由各商家在merchant表中单独设置
+    // - 平台信息：可在配置文件或前端中设置
+    // - 骑手配送费：使用商家设置的配送费
+    
     @Override
     public Map<String, Object> getBasicSettings() {
+        // 返回空配置，避免前端报错
         Map<String, Object> settings = new HashMap<>();
-        
-        // 从数据库读取配置
-        LambdaQueryWrapper<SystemConfig> wrapper = new LambdaQueryWrapper<>();
-        List<SystemConfig> configs = systemConfigMapper.selectList(wrapper);
-        
-        // 转换为Map
-        for (SystemConfig config : configs) {
-            settings.put(config.getConfigKey(), config.getConfigValue());
-        }
-        
-        // 设置默认值
-        settings.putIfAbsent("systemName", "校园夜宵订购平台");
-        settings.putIfAbsent("systemLogo", "");
-        settings.putIfAbsent("servicePhone", "400-123-4567");
-        settings.putIfAbsent("defaultDeliveryFee", "5");
-        settings.putIfAbsent("platformRate", "10");
-        settings.putIfAbsent("riderFee", "5");
-        
+        settings.put("message", "基础设置功能已移除，配置项已迁移到其他位置");
         return settings;
     }
     
     @Override
     @Transactional
     public void saveBasicSettings(Map<String, Object> params) {
-        for (Map.Entry<String, Object> entry : params.entrySet()) {
-            String key = entry.getKey();
-            String value = entry.getValue().toString();
-            
-            // 查询是否存在
-            LambdaQueryWrapper<SystemConfig> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(SystemConfig::getConfigKey, key);
-            SystemConfig config = systemConfigMapper.selectOne(wrapper);
-            
-            if (config != null) {
-                // 更新
-                config.setConfigValue(value);
-                systemConfigMapper.updateById(config);
-            } else {
-                // 新增
-                config = new SystemConfig();
-                config.setConfigKey(key);
-                config.setConfigValue(value);
-                systemConfigMapper.insert(config);
-            }
-        }
+        // 功能已移除，不做任何操作
+        log.warn("基础设置功能已移除，保存操作被忽略");
     }
     
     @Override
@@ -1224,6 +1195,62 @@ public class AdminServiceImpl implements AdminService {
         userMapper.updateById(user);
         
         log.info("骑手{}认证审核拒绝，原因：{}", riderId, remark);
+    }
+    
+    @Override
+    public Map<String, Object> getPlatformConfig() {
+        LambdaQueryWrapper<PlatformConfig> wrapper = new LambdaQueryWrapper<>();
+        wrapper.last("LIMIT 1");
+        PlatformConfig config = platformConfigMapper.selectOne(wrapper);
+        
+        // 如果没有配置，返回默认值
+        if (config == null) {
+            config = new PlatformConfig();
+            config.setMinDeliveryFee(new BigDecimal("2.00"));
+            config.setCommissionRate(new BigDecimal("5.00"));
+            platformConfigMapper.insert(config);
+        }
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("minDeliveryFee", config.getMinDeliveryFee());
+        result.put("commissionRate", config.getCommissionRate());
+        return result;
+    }
+    
+    @Override
+    @Transactional
+    public void updatePlatformConfig(Map<String, Object> params) {
+        LambdaQueryWrapper<PlatformConfig> wrapper = new LambdaQueryWrapper<>();
+        wrapper.last("LIMIT 1");
+        PlatformConfig config = platformConfigMapper.selectOne(wrapper);
+        
+        if (config == null) {
+            config = new PlatformConfig();
+        }
+        
+        if (params.containsKey("minDeliveryFee")) {
+            BigDecimal minDeliveryFee = new BigDecimal(params.get("minDeliveryFee").toString());
+            if (minDeliveryFee.compareTo(BigDecimal.ZERO) < 0) {
+                throw new BusinessException("配送费最低价格不能为负数");
+            }
+            config.setMinDeliveryFee(minDeliveryFee);
+        }
+        
+        if (params.containsKey("commissionRate")) {
+            BigDecimal commissionRate = new BigDecimal(params.get("commissionRate").toString());
+            if (commissionRate.compareTo(BigDecimal.ZERO) < 0 || commissionRate.compareTo(new BigDecimal("100")) > 0) {
+                throw new BusinessException("抽成比例必须在0-100之间");
+            }
+            config.setCommissionRate(commissionRate);
+        }
+        
+        if (config.getId() == null) {
+            platformConfigMapper.insert(config);
+        } else {
+            platformConfigMapper.updateById(config);
+        }
+        
+        log.info("平台配置更新成功：{}", params);
     }
 }
 

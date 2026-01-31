@@ -53,6 +53,9 @@ public class MerchantManageServiceImpl implements MerchantManageService {
     @Autowired
     private AddressMapper addressMapper;
     
+    @Autowired
+    private PlatformConfigMapper platformConfigMapper;
+    
     @Override
     public MerchantLoginVO login(MerchantLoginDTO dto) {
         // 查询商家 - 使用 account 字段
@@ -595,7 +598,24 @@ public class MerchantManageServiceImpl implements MerchantManageService {
             merchant.setMinPrice(Integer.valueOf(params.get("minPrice").toString()));
         }
         if (params.containsKey("deliveryFee")) {
-            merchant.setDeliveryFee(Integer.valueOf(params.get("deliveryFee").toString()));
+            Integer deliveryFee = Integer.valueOf(params.get("deliveryFee").toString());
+            
+            // 获取平台配置的最低配送费
+            LambdaQueryWrapper<PlatformConfig> wrapper = new LambdaQueryWrapper<>();
+            wrapper.last("LIMIT 1");
+            PlatformConfig config = platformConfigMapper.selectOne(wrapper);
+            
+            if (config != null) {
+                BigDecimal minDeliveryFee = config.getMinDeliveryFee();
+                BigDecimal newDeliveryFee = new BigDecimal(deliveryFee);
+                
+                // 验证配送费不能低于平台设置的最低价格
+                if (newDeliveryFee.compareTo(minDeliveryFee) < 0) {
+                    throw new BusinessException("配送费不能低于平台设置的最低价格：" + minDeliveryFee + "元");
+                }
+            }
+            
+            merchant.setDeliveryFee(deliveryFee);
         }
         if (params.containsKey("notice")) {
             merchant.setNotice(params.get("notice").toString());

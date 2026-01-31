@@ -48,6 +48,9 @@ public class OrderServiceImpl implements OrderService {
     @Autowired
     private CartMapper cartMapper;
     
+    @Autowired
+    private PlatformConfigMapper platformConfigMapper;
+    
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createOrder(Long userId, OrderCreateDTO orderDTO) {
@@ -84,6 +87,17 @@ public class OrderServiceImpl implements OrderService {
         // 计算订单总额
         BigDecimal totalAmount = goodsAmount.add(orderDTO.getDeliveryFee());
         
+        // 计算平台抽成
+        BigDecimal commissionAmount = BigDecimal.ZERO;
+        LambdaQueryWrapper<PlatformConfig> configWrapper = new LambdaQueryWrapper<>();
+        configWrapper.last("LIMIT 1");
+        PlatformConfig config = platformConfigMapper.selectOne(configWrapper);
+        if (config != null && config.getCommissionRate() != null) {
+            // 抽成金额 = 商品总额 * 抽成比例 / 100
+            commissionAmount = goodsAmount.multiply(config.getCommissionRate())
+                    .divide(new BigDecimal("100"), 2, BigDecimal.ROUND_HALF_UP);
+        }
+        
         // 创建订单（优化说明：移除冗余快照字段，改用JOIN查询）
         Order order = new Order();
         order.setOrderNo(OrderNoUtil.generateOrderNo());
@@ -93,6 +107,7 @@ public class OrderServiceImpl implements OrderService {
         order.setGoodsAmount(goodsAmount);
         order.setDeliveryFee(orderDTO.getDeliveryFee());
         order.setTotalAmount(totalAmount);
+        order.setCommissionAmount(commissionAmount);  // 设置抽成金额
         order.setStatus(1); // 待接单
         order.setRemark(orderDTO.getRemark());
         
