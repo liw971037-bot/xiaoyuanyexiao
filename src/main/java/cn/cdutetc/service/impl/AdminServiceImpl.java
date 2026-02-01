@@ -144,6 +144,21 @@ public class AdminServiceImpl implements AdminService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         stats.put("todayRevenue", todayRevenue);
         
+        // 今日平台抽成收入（已完成订单的抽成金额总和）
+        BigDecimal todayCommission = todayCompletedOrders.stream()
+                .map(order -> order.getCommissionAmount() != null ? order.getCommissionAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        stats.put("todayCommission", todayCommission);
+        
+        // 累计平台抽成收入（所有已完成订单的抽成金额总和）
+        LambdaQueryWrapper<Order> totalCommissionWrapper = new LambdaQueryWrapper<>();
+        totalCommissionWrapper.eq(Order::getStatus, 5); // 已完成
+        List<Order> allCompletedOrders = orderMapper.selectList(totalCommissionWrapper);
+        BigDecimal totalCommission = allCompletedOrders.stream()
+                .map(order -> order.getCommissionAmount() != null ? order.getCommissionAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        stats.put("totalCommission", totalCommission);
+        
         // 今日新增用户
         LambdaQueryWrapper<User> todayUserWrapper = new LambdaQueryWrapper<>();
         todayUserWrapper.eq(User::getRole, 1); // 只统计学生
@@ -237,12 +252,21 @@ public class AdminServiceImpl implements AdminService {
         wrapper.ge(Order::getCreateTime, weekStart);
         List<Order> orders = orderMapper.selectList(wrapper);
         
-        // 按日期分组统计营收
+        // 按日期分组统计营收（商品金额）
         Map<String, BigDecimal> revenueByDate = orders.stream()
                 .collect(Collectors.groupingBy(
                     order -> order.getCreateTime().toLocalDate().format(DateTimeFormatter.ofPattern("MM-dd")),
                     Collectors.reducing(BigDecimal.ZERO, 
                         order -> order.getGoodsAmount() != null ? order.getGoodsAmount() : BigDecimal.ZERO, 
+                        BigDecimal::add)
+                ));
+        
+        // 按日期分组统计平台抽成
+        Map<String, BigDecimal> commissionByDate = orders.stream()
+                .collect(Collectors.groupingBy(
+                    order -> order.getCreateTime().toLocalDate().format(DateTimeFormatter.ofPattern("MM-dd")),
+                    Collectors.reducing(BigDecimal.ZERO, 
+                        order -> order.getCommissionAmount() != null ? order.getCommissionAmount() : BigDecimal.ZERO, 
                         BigDecimal::add)
                 ));
         
@@ -254,6 +278,7 @@ public class AdminServiceImpl implements AdminService {
             Map<String, Object> map = new HashMap<>();
             map.put("date", dateStr);
             map.put("revenue", revenueByDate.getOrDefault(dateStr, BigDecimal.ZERO));
+            map.put("commission", commissionByDate.getOrDefault(dateStr, BigDecimal.ZERO));
             list.add(map);
         }
         
@@ -812,7 +837,10 @@ public class AdminServiceImpl implements AdminService {
             Map<String, Object> map = new HashMap<>();
             map.put("id", order.getId());
             map.put("orderNo", order.getOrderNo());
+            map.put("goodsAmount", order.getGoodsAmount());
+            map.put("deliveryFee", order.getDeliveryFee());
             map.put("totalAmount", order.getTotalAmount());
+            map.put("commissionAmount", order.getCommissionAmount() != null ? order.getCommissionAmount() : BigDecimal.ZERO);
             map.put("status", order.getStatus());
             map.put("statusText", getStatusText(order.getStatus()));
             map.put("createTime", order.getCreateTime());
@@ -821,15 +849,29 @@ public class AdminServiceImpl implements AdminService {
             User user = userMapper.selectById(order.getUserId());
             if (user != null) {
                 map.put("userName", user.getNickname());
+            } else {
+                map.put("userName", "未知用户");
             }
             
             // 查询商家信息
             Merchant merchant = merchantMapper.selectById(order.getMerchantId());
             if (merchant != null) {
                 map.put("merchantName", merchant.getName());
+            } else {
+                map.put("merchantName", "未知商家");
             }
             
-            map.put("riderName", null);
+            // 查询骑手信息
+            if (order.getRiderId() != null) {
+                User rider = userMapper.selectById(order.getRiderId());
+                if (rider != null) {
+                    map.put("riderName", rider.getRealName() != null ? rider.getRealName() : rider.getNickname());
+                } else {
+                    map.put("riderName", "未知骑手");
+                }
+            } else {
+                map.put("riderName", "未分配");
+            }
             
             return map;
         }).collect(Collectors.toList());
@@ -851,14 +893,15 @@ public class AdminServiceImpl implements AdminService {
         Map<String, Object> map = new HashMap<>();
         map.put("id", order.getId());
         map.put("orderNo", order.getOrderNo());
-        map.put("totalAmount", order.getTotalAmount());
         map.put("goodsAmount", order.getGoodsAmount());
         map.put("deliveryFee", order.getDeliveryFee());
+        map.put("totalAmount", order.getTotalAmount());
+        map.put("commissionAmount", order.getCommissionAmount() != null ? order.getCommissionAmount() : BigDecimal.ZERO);
         map.put("status", order.getStatus());
         map.put("statusText", getStatusText(order.getStatus()));
         map.put("remark", order.getRemark());
         map.put("createTime", order.getCreateTime());
-        map.put("finishTime", null);
+        map.put("finishTime", order.getCompleteTime());
         
         // 优化说明：从address表查询收货地址信息
         if (order.getAddressId() != null) {
@@ -867,7 +910,15 @@ public class AdminServiceImpl implements AdminService {
                 map.put("address", address.getAddress());
                 map.put("receiverName", address.getName());
                 map.put("receiverPhone", address.getPhone());
+            } else {
+                map.put("address", "地址已删除");
+                map.put("receiverName", "-");
+                map.put("receiverPhone", "-");
             }
+        } else {
+            map.put("address", "无地址信息");
+            map.put("receiverName", "-");
+            map.put("receiverPhone", "-");
         }
         
         // 查询用户信息
@@ -875,6 +926,9 @@ public class AdminServiceImpl implements AdminService {
         if (user != null) {
             map.put("userName", user.getNickname());
             map.put("userPhone", user.getPhone());
+        } else {
+            map.put("userName", "未知用户");
+            map.put("userPhone", "-");
         }
         
         // 查询商家信息
@@ -882,23 +936,74 @@ public class AdminServiceImpl implements AdminService {
         if (merchant != null) {
             map.put("merchantName", merchant.getName());
             map.put("merchantPhone", merchant.getPhone());
+        } else {
+            map.put("merchantName", "未知商家");
+            map.put("merchantPhone", "-");
         }
         
-        map.put("riderName", null);
-        map.put("riderPhone", null);
+        // 查询骑手信息
+        if (order.getRiderId() != null) {
+            User rider = userMapper.selectById(order.getRiderId());
+            if (rider != null) {
+                map.put("riderName", rider.getRealName() != null ? rider.getRealName() : rider.getNickname());
+                map.put("riderPhone", rider.getPhone());
+            } else {
+                map.put("riderName", "未知骑手");
+                map.put("riderPhone", "-");
+            }
+        } else {
+            map.put("riderName", "未分配");
+            map.put("riderPhone", "-");
+        }
         
         // 查询订单项
         LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
         itemWrapper.eq(OrderItem::getOrderId, order.getId());
         List<OrderItem> items = orderItemMapper.selectList(itemWrapper);
-        map.put("items", items);
+        
+        List<Map<String, Object>> itemList = items.stream().map(item -> {
+            Map<String, Object> itemMap = new HashMap<>();
+            itemMap.put("id", item.getId());
+            itemMap.put("goodsId", item.getGoodsId());
+            itemMap.put("goodsName", item.getGoodsName());
+            itemMap.put("goodsImage", item.getGoodsImage());
+            itemMap.put("price", item.getPrice());
+            itemMap.put("quantity", item.getQuantity());
+            itemMap.put("totalPrice", item.getTotalPrice());
+            return itemMap;
+        }).collect(Collectors.toList());
+        
+        map.put("items", itemList);
         
         // 订单流转记录
         List<Map<String, Object>> timeline = new ArrayList<>();
+        
         Map<String, Object> t1 = new HashMap<>();
         t1.put("time", order.getCreateTime());
         t1.put("content", "用户下单");
         timeline.add(t1);
+        
+        if (order.getAcceptTime() != null) {
+            Map<String, Object> t2 = new HashMap<>();
+            t2.put("time", order.getAcceptTime());
+            t2.put("content", "商家接单");
+            timeline.add(t2);
+        }
+        
+        if (order.getDeliveryTime() != null) {
+            Map<String, Object> t3 = new HashMap<>();
+            t3.put("time", order.getDeliveryTime());
+            t3.put("content", "开始配送");
+            timeline.add(t3);
+        }
+        
+        if (order.getCompleteTime() != null) {
+            Map<String, Object> t4 = new HashMap<>();
+            t4.put("time", order.getCompleteTime());
+            t4.put("content", "订单完成");
+            timeline.add(t4);
+        }
+        
         map.put("timeline", timeline);
         
         return map;
@@ -1150,9 +1255,10 @@ public class AdminServiceImpl implements AdminService {
         switch (status) {
             case 1: return "待接单";
             case 2: return "待出餐";
-            case 3: return "配送中";
-            case 4: return "已完成";
-            case 5: return "已取消";
+            case 3: return "待配送";
+            case 4: return "配送中";
+            case 5: return "已完成";
+            case 6: return "已取消";
             default: return "未知";
         }
     }
