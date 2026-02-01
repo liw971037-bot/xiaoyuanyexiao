@@ -66,29 +66,29 @@ public class OrderController {
     @ApiOperation("获取待抢订单列表")
     @GetMapping("/rider/grab-list")
     public Result<List<OrderDetailVO>> getGrabOrderList() {
-        // TODO: 实现获取待抢订单列表
-        return Result.ok(new ArrayList<>());
+        List<OrderDetailVO> list = orderService.getGrabOrderList();
+        return Result.ok(list);
     }
     
     @ApiOperation("获取待配送订单列表")
     @GetMapping("/rider/delivery-list")
     public Result<List<OrderDetailVO>> getDeliveryOrderList(@RequestAttribute("userId") Long riderId) {
-        // TODO: 实现获取待配送订单列表
-        return Result.ok(new ArrayList<>());
+        List<OrderDetailVO> list = orderService.getRiderDeliveryOrderList(riderId);
+        return Result.ok(list);
     }
     
     @ApiOperation("获取已完成订单列表")
     @GetMapping("/rider/completed-list")
     public Result<List<OrderDetailVO>> getCompletedOrderList(@RequestAttribute("userId") Long riderId) {
-        // TODO: 实现获取已完成订单列表
-        return Result.ok(new ArrayList<>());
+        List<OrderDetailVO> list = orderService.getRiderCompletedOrderList(riderId);
+        return Result.ok(list);
     }
     
     @ApiOperation("抢单")
     @PostMapping("/rider/grab/{orderId}")
     public Result<Void> grabOrder(@RequestAttribute("userId") Long riderId,
                                    @PathVariable Long orderId) {
-        // TODO: 实现抢单功能
+        orderService.grabOrder(riderId, orderId);
         return Result.ok();
     }
     
@@ -102,14 +102,14 @@ public class OrderController {
     @ApiOperation("标记已取餐")
     @PutMapping("/rider/picked-up/{orderId}")
     public Result<Void> markPickedUp(@PathVariable Long orderId) {
-        // TODO: 实现标记已取餐功能
+        orderService.markPickedUp(orderId);
         return Result.ok();
     }
     
     @ApiOperation("确认送达")
     @PutMapping("/rider/delivered/{orderId}")
     public Result<Void> markDelivered(@PathVariable Long orderId) {
-        // TODO: 实现确认送达功能
+        orderService.markDelivered(orderId);
         return Result.ok();
     }
 }

@@ -306,6 +306,162 @@ public class OrderServiceImpl implements OrderService {
         return stats;
     }
     
+    // ========== 骑手订单接口实现 ==========
+    
+    @Override
+    public List<OrderDetailVO> getGrabOrderList() {
+        // 查询状态为"待配送"的订单（status=3，且riderId为空）
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Order::getStatus, 3);
+        wrapper.isNull(Order::getRiderId);
+        wrapper.orderByDesc(Order::getCreateTime);
+        
+        List<Order> orders = orderMapper.selectList(wrapper);
+        
+        return orders.stream().map(this::convertToDetailVO).collect(Collectors.toList());
+    }
+    
+    @Override
+    public List<OrderDetailVO> getRiderDeliveryOrderList(Long riderId) {
+        // 查询骑手配送中的订单（status=4，且riderId匹配）
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Order::getRiderId, riderId);
+        wrapper.eq(Order::getStatus, 4);
+        wrapper.orderByDesc(Order::getCreateTime);
+        
+        List<Order> orders = orderMapper.selectList(wrapper);
+        
+        return orders.stream().map(this::convertToDetailVO).collect(Collectors.toList());
+    }
+    
+    @Override
+    public List<OrderDetailVO> getRiderCompletedOrderList(Long riderId) {
+        // 查询骑手已完成的订单（status=5，且riderId匹配）
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Order::getRiderId, riderId);
+        wrapper.eq(Order::getStatus, 5);
+        wrapper.orderByDesc(Order::getCompleteTime);
+        
+        List<Order> orders = orderMapper.selectList(wrapper);
+        
+        return orders.stream().map(this::convertToDetailVO).collect(Collectors.toList());
+    }
+    
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void grabOrder(Long riderId, Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        
+        if (order.getStatus() != 3) {
+            throw new BusinessException("订单状态不允许抢单");
+        }
+        
+        if (order.getRiderId() != null) {
+            throw new BusinessException("订单已被其他骑手接单");
+        }
+        
+        // 更新订单状态为配送中，并设置骑手ID
+        order.setRiderId(riderId);
+        order.setStatus(4); // 配送中
+        orderMapper.updateById(order);
+    }
+    
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void markPickedUp(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        
+        if (order.getStatus() != 4) {
+            throw new BusinessException("订单状态不正确");
+        }
+        
+        // 这里可以添加取餐时间字段，暂时不做修改
+        // order.setPickupTime(LocalDateTime.now());
+        orderMapper.updateById(order);
+    }
+    
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void markDelivered(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        
+        if (order.getStatus() != 4) {
+            throw new BusinessException("订单状态不正确");
+        }
+        
+        // 更新订单状态为已完成
+        order.setStatus(5); // 已完成
+        orderMapper.updateById(order);
+        
+        // TODO: 这里可以添加骑手收益结算逻辑
+    }
+    
+    /**
+     * 转换为OrderDetailVO
+     */
+    private OrderDetailVO convertToDetailVO(Order order) {
+        OrderDetailVO vo = new OrderDetailVO();
+        BeanUtils.copyProperties(order, vo);
+        vo.setStatusText(getStatusText(order.getStatus()));
+        
+        // 查询用户信息
+        User user = userMapper.selectById(order.getUserId());
+        if (user != null) {
+            vo.setUserName(user.getNickname());
+        }
+        
+        // 查询商家信息
+        Merchant merchant = merchantMapper.selectById(order.getMerchantId());
+        if (merchant != null) {
+            vo.setMerchantName(merchant.getName());
+            vo.setMerchantLogo(merchant.getLogo());
+            vo.setMerchantAddress(merchant.getAddress());
+            vo.setMerchantPhone(merchant.getPhone());
+        }
+        
+        // 查询配送地址信息
+        Address address = addressMapper.selectById(order.getAddressId());
+        if (address != null) {
+            vo.setReceiverName(address.getName());
+            vo.setReceiverPhone(address.getPhone());
+            vo.setReceiverAddress(address.getAddress());
+        }
+        
+        // 查询骑手信息（如果有）
+        if (order.getRiderId() != null) {
+            User rider = userMapper.selectById(order.getRiderId());
+            if (rider != null) {
+                vo.setRiderName(rider.getRealName());
+                vo.setRiderPhone(rider.getPhone());
+            }
+        }
+        
+        // 查询订单明细
+        LambdaQueryWrapper<OrderItem> itemWrapper = new LambdaQueryWrapper<>();
+        itemWrapper.eq(OrderItem::getOrderId, order.getId());
+        List<OrderItem> orderItems = orderItemMapper.selectList(itemWrapper);
+        
+        List<OrderDetailVO.OrderItemVO> itemVOList = orderItems.stream().map(item -> {
+            OrderDetailVO.OrderItemVO itemVO = new OrderDetailVO.OrderItemVO();
+            BeanUtils.copyProperties(item, itemVO);
+            itemVO.setSubtotal(item.getTotalPrice());
+            return itemVO;
+        }).collect(Collectors.toList());
+        
+        vo.setItems(itemVOList);
+        
+        return vo;
+    }
+    
     /**
      * 获取订单状态文本
      */

@@ -46,6 +46,47 @@ public interface OrderService {
      */
     OrderStatsVO getOrderStats(Long userId);
     
+    // ========== 骑手订单接口 ==========
+    
+    /**
+     * 获取待抢订单列表（状态为待配送的订单）
+     * @return 订单列表
+     */
+    List<OrderDetailVO> getGrabOrderList();
+    
+    /**
+     * 获取骑手待配送订单列表（骑手已接单，配送中的订单）
+     * @param riderId 骑手ID
+     * @return 订单列表
+     */
+    List<OrderDetailVO> getRiderDeliveryOrderList(Long riderId);
+    
+    /**
+     * 获取骑手已完成订单列表
+     * @param riderId 骑手ID
+     * @return 订单列表
+     */
+    List<OrderDetailVO> getRiderCompletedOrderList(Long riderId);
+    
+    /**
+     * 骑手抢单
+     * @param riderId 骑手ID
+     * @param orderId 订单ID
+     */
+    void grabOrder(Long riderId, Long orderId);
+    
+    /**
+     * 标记已取餐
+     * @param orderId 订单ID
+     */
+    void markPickedUp(Long orderId);
+    
+    /**
+     * 确认送达
+     * @param orderId 订单ID
+     */
+    void markDelivered(Long orderId);
+    
     /**
      * 订单统计 VO
      */
