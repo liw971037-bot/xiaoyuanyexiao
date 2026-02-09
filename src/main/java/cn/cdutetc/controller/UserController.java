@@ -77,11 +77,7 @@ public class UserController {
     @ApiOperation("获取骑手今日统计")
     @GetMapping("/rider/stats/today")
     public Result<Map<String, Object>> getRiderTodayStats(@RequestAttribute("userId") Long userId) {
-        // TODO: 实现骑手今日统计
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("orderCount", 0);
-        stats.put("income", "0.00");
-        stats.put("distance", "0.0");
+        Map<String, Object> stats = userService.getRiderTodayStats(userId);
         return Result.ok(stats);
     }
     

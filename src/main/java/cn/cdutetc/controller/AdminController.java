@@ -223,6 +223,22 @@ public class AdminController {
         return Result.ok();
     }
     
+    @ApiOperation("获取提现申请列表")
+    @GetMapping("/withdraw/list")
+    public Result<?> getWithdrawList(@RequestParam(required = false) Integer status,
+                                      @RequestParam(required = false) String riderName,
+                                      @RequestParam(required = false) String phone,
+                                      @RequestParam(defaultValue = "1") Integer page,
+                                      @RequestParam(defaultValue = "10") Integer size) {
+        return Result.ok(adminService.getWithdrawList(status, riderName, phone, page, size));
+    }
+    
+    @ApiOperation("获取待审核提现数量")
+    @GetMapping("/withdraw/pending-count")
+    public Result<?> getPendingWithdrawCount() {
+        return Result.ok(adminService.getPendingWithdrawCount());
+    }
+    
     @ApiOperation("通过提现申请")
     @PostMapping("/withdraw/approve")
     public Result<?> approveWithdraw(@RequestBody Map<String, Object> params) {

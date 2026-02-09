@@ -9,12 +9,14 @@ import cn.cdutetc.service.OrderService;
 import cn.cdutetc.vo.OrderDetailVO;
 import cn.cdutetc.vo.OrderListVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +26,7 @@ import java.util.stream.Collectors;
 /**
  * 订单服务实现
  */
+@Slf4j
 @Service
 public class OrderServiceImpl implements OrderService {
     
@@ -50,6 +53,12 @@ public class OrderServiceImpl implements OrderService {
     
     @Autowired
     private PlatformConfigMapper platformConfigMapper;
+    
+    @Autowired
+    private WalletMapper walletMapper;
+    
+    @Autowired
+    private WalletFlowMapper walletFlowMapper;
     
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -398,11 +407,45 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("订单状态不正确");
         }
         
+        if (order.getRiderId() == null) {
+            throw new BusinessException("订单未分配骑手");
+        }
+        
         // 更新订单状态为已完成
         order.setStatus(5); // 已完成
+        order.setCompleteTime(LocalDateTime.now());
         orderMapper.updateById(order);
         
-        // TODO: 这里可以添加骑手收益结算逻辑
+        // 骑手收益结算逻辑
+        Long riderId = order.getRiderId();
+        BigDecimal deliveryFee = order.getDeliveryFee() != null ? order.getDeliveryFee() : BigDecimal.ZERO;
+        
+        // 查询或创建骑手钱包
+        Wallet wallet = walletMapper.selectByUserId(riderId);
+        if (wallet == null) {
+            wallet = new Wallet();
+            wallet.setUserId(riderId);
+            wallet.setBalance(BigDecimal.ZERO);
+            wallet.setTotalIncome(BigDecimal.ZERO);
+            walletMapper.insert(wallet);
+        }
+        
+        // 更新钱包余额和累计收入
+        wallet.setBalance(wallet.getBalance().add(deliveryFee));
+        wallet.setTotalIncome(wallet.getTotalIncome().add(deliveryFee));
+        walletMapper.updateById(wallet);
+        
+        // 创建钱包流水记录
+        WalletFlow flow = new WalletFlow();
+        flow.setUserId(riderId);
+        flow.setOrderId(order.getId());
+        flow.setType(1); // 1-收入
+        flow.setAmount(deliveryFee);
+        flow.setStatus(1); // 1-已结算
+        flow.setRemark("订单" + order.getOrderNo() + "配送收入");
+        walletFlowMapper.insert(flow);
+        
+        log.info("订单完成，骑手收益结算成功: orderId={}, riderId={}, deliveryFee={}", orderId, riderId, deliveryFee);
     }
     
     /**

@@ -74,5 +74,12 @@ public interface UserService {
      * @param status 状态
      */
     void updateRiderStatus(Long userId, Integer status);
+    
+    /**
+     * 获取骑手今日统计
+     * @param userId 用户ID
+     * @return 今日统计数据
+     */
+    Map<String, Object> getRiderTodayStats(Long userId);
 }
 

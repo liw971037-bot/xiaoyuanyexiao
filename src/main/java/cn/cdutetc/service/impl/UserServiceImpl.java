@@ -3,8 +3,10 @@ package cn.cdutetc.service.impl;
 import cn.cdutetc.common.exception.BusinessException;
 import cn.cdutetc.common.util.JwtUtil;
 import cn.cdutetc.dto.UserLoginDTO;
+import cn.cdutetc.entity.Order;
 import cn.cdutetc.entity.User;
 import cn.cdutetc.entity.Wallet;
+import cn.cdutetc.mapper.OrderMapper;
 import cn.cdutetc.mapper.UserMapper;
 import cn.cdutetc.mapper.WalletMapper;
 import cn.cdutetc.service.UserService;
@@ -21,6 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -36,6 +42,9 @@ public class UserServiceImpl implements UserService {
     
     @Autowired
     private WalletMapper walletMapper;
+    
+    @Autowired
+    private OrderMapper orderMapper;
     
     @Autowired
     private JwtUtil jwtUtil;
@@ -215,11 +224,22 @@ public class UserServiceImpl implements UserService {
             UserInfoVO userInfoVO = new UserInfoVO();
             BeanUtils.copyProperties(user, userInfoVO);
             userInfoVO.setStatus(3); // 未认证状态
+            userInfoVO.setOrderCount(0);
             return userInfoVO;
         }
         
         UserInfoVO userInfoVO = new UserInfoVO();
         BeanUtils.copyProperties(user, userInfoVO);
+        
+        // 统计骑手已完成的订单数量
+        LambdaQueryWrapper<Order> orderWrapper = new LambdaQueryWrapper<>();
+        orderWrapper.eq(Order::getRiderId, userId);
+        orderWrapper.eq(Order::getStatus, 5); // 已完成
+        Long deliveryCount = orderMapper.selectCount(orderWrapper);
+        userInfoVO.setOrderCount(deliveryCount.intValue());
+        
+        log.info("骑手信息: userId={}, deliveryCount={}", userId, deliveryCount);
+        
         return userInfoVO;
     }
     
@@ -281,6 +301,40 @@ public class UserServiceImpl implements UserService {
         
         user.setStatus(status);
         userMapper.updateById(user);
+    }
+    
+    @Override
+    public Map<String, Object> getRiderTodayStats(Long userId) {
+        Map<String, Object> stats = new HashMap<>();
+        
+        // 今日日期范围
+        LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+        LocalDateTime todayEnd = LocalDate.now().plusDays(1).atStartOfDay();
+        
+        // 统计今日已完成订单数量
+        LambdaQueryWrapper<Order> orderWrapper = new LambdaQueryWrapper<>();
+        orderWrapper.eq(Order::getRiderId, userId);
+        orderWrapper.eq(Order::getStatus, 5); // 已完成
+        orderWrapper.ge(Order::getCompleteTime, todayStart);
+        orderWrapper.lt(Order::getCompleteTime, todayEnd);
+        
+        List<Order> todayOrders = orderMapper.selectList(orderWrapper);
+        
+        // 订单数量
+        stats.put("orderCount", todayOrders.size());
+        
+        // 今日收入（配送费总和）
+        BigDecimal todayIncome = todayOrders.stream()
+                .map(order -> order.getDeliveryFee() != null ? order.getDeliveryFee() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        stats.put("income", todayIncome.toString());
+        
+        // 配送距离（暂时返回0，需要实际计算）
+        stats.put("distance", "0.0");
+        
+        log.info("骑手今日统计: userId={}, orderCount={}, income={}", userId, todayOrders.size(), todayIncome);
+        
+        return stats;
     }
     
     /**

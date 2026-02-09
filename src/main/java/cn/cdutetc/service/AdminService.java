@@ -147,6 +147,16 @@ public interface AdminService {
     void deleteRider(Long id);
     
     /**
+     * 获取提现申请列表
+     */
+    Map<String, Object> getWithdrawList(Integer status, String riderName, String phone, Integer page, Integer size);
+    
+    /**
+     * 获取待审核提现数量
+     */
+    Map<String, Object> getPendingWithdrawCount();
+    
+    /**
      * 通过提现申请
      */
     void approveWithdraw(Long id);

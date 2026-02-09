@@ -791,11 +791,102 @@ public class AdminServiceImpl implements AdminService {
     }
     
     @Override
+    public Map<String, Object> getWithdrawList(Integer status, String riderName, String phone, Integer page, Integer size) {
+        Page<WithdrawApply> pageParam = new Page<>(page, size);
+        LambdaQueryWrapper<WithdrawApply> wrapper = new LambdaQueryWrapper<>();
+        
+        // 状态筛选
+        if (status != null) {
+            wrapper.eq(WithdrawApply::getStatus, status);
+        }
+        
+        // 按创建时间倒序
+        wrapper.orderByDesc(WithdrawApply::getCreateTime);
+        
+        IPage<WithdrawApply> result = withdrawApplyMapper.selectPage(pageParam, wrapper);
+        
+        List<Map<String, Object>> records = result.getRecords().stream().map(withdraw -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", withdraw.getId());
+            map.put("userId", withdraw.getUserId());
+            map.put("amount", withdraw.getAmount());
+            map.put("accountType", withdraw.getAccountType());
+            map.put("account", withdraw.getAccount());
+            map.put("realName", withdraw.getRealName());
+            map.put("status", withdraw.getStatus());
+            map.put("remark", withdraw.getRemark());
+            map.put("createTime", withdraw.getCreateTime());
+            map.put("auditTime", withdraw.getAuditTime());
+            
+            // 查询骑手信息
+            User rider = userMapper.selectById(withdraw.getUserId());
+            if (rider != null) {
+                map.put("riderName", rider.getRealName());
+                map.put("phone", rider.getPhone());
+                
+                // 如果有姓名或手机号筛选，在这里过滤
+                if (riderName != null && !riderName.isEmpty()) {
+                    if (rider.getRealName() == null || !rider.getRealName().contains(riderName)) {
+                        return null;
+                    }
+                }
+                if (phone != null && !phone.isEmpty()) {
+                    if (rider.getPhone() == null || !rider.getPhone().contains(phone)) {
+                        return null;
+                    }
+                }
+            } else {
+                map.put("riderName", "未知");
+                map.put("phone", "");
+            }
+            
+            // 状态文本
+            String statusText = "";
+            switch (withdraw.getStatus()) {
+                case 0:
+                    statusText = "待审核";
+                    break;
+                case 1:
+                    statusText = "已通过";
+                    break;
+                case 2:
+                    statusText = "已拒绝";
+                    break;
+            }
+            map.put("statusText", statusText);
+            
+            return map;
+        }).filter(Objects::nonNull).collect(Collectors.toList());
+        
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("total", result.getTotal());
+        resultMap.put("records", records);
+        
+        return resultMap;
+    }
+    
+    @Override
+    public Map<String, Object> getPendingWithdrawCount() {
+        LambdaQueryWrapper<WithdrawApply> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(WithdrawApply::getStatus, 0);
+        Long count = withdrawApplyMapper.selectCount(wrapper);
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("count", count);
+        
+        return result;
+    }
+    
+    @Override
     @Transactional
     public void approveWithdraw(Long id) {
         WithdrawApply withdraw = withdrawApplyMapper.selectById(id);
         if (withdraw == null) {
             throw new BusinessException("提现申请不存在");
+        }
+        
+        if (withdraw.getStatus() != 0) {
+            throw new BusinessException("该提现申请已处理");
         }
         
         withdraw.setStatus(1);
@@ -809,6 +900,20 @@ public class AdminServiceImpl implements AdminService {
         WithdrawApply withdraw = withdrawApplyMapper.selectById(id);
         if (withdraw == null) {
             throw new BusinessException("提现申请不存在");
+        }
+        
+        if (withdraw.getStatus() != 0) {
+            throw new BusinessException("该提现申请已处理");
+        }
+        
+        // 拒绝提现，需要退回金额到钱包
+        Wallet wallet = walletMapper.selectOne(new LambdaQueryWrapper<Wallet>()
+                .eq(Wallet::getUserId, withdraw.getUserId()));
+        
+        if (wallet != null) {
+            // 退回冻结金额
+            wallet.setBalance(wallet.getBalance().add(withdraw.getAmount()));
+            walletMapper.updateById(wallet);
         }
         
         withdraw.setStatus(2);
@@ -1033,6 +1138,7 @@ public class AdminServiceImpl implements AdminService {
     // - 骑手配送费：使用商家设置的配送费
     
     @Override
+    @SuppressWarnings("deprecation")
     public Map<String, Object> getBasicSettings() {
         // 返回空配置，避免前端报错
         Map<String, Object> settings = new HashMap<>();
@@ -1042,6 +1148,7 @@ public class AdminServiceImpl implements AdminService {
     
     @Override
     @Transactional
+    @SuppressWarnings("deprecation")
     public void saveBasicSettings(Map<String, Object> params) {
         // 功能已移除，不做任何操作
         log.warn("基础设置功能已移除，保存操作被忽略");
