@@ -27,11 +27,12 @@ public class JwtInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+
         // 放行 OPTIONS 预检请求
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        
+
         String auth = request.getHeader("Authorization");
         if (StringUtils.isBlank(auth) || !auth.startsWith("Bearer ")) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "未授权，请登录");
@@ -45,13 +46,13 @@ public class JwtInterceptor implements HandlerInterceptor {
         Integer role = jwtUtil.getRole(claims);
         request.setAttribute(ATTR_USER_ID, userId);
         request.setAttribute(ATTR_ROLE, role);
-        
+
         // 设置到上下文，供Service层使用
         BaseContext.setCurrentId(userId);
-        
+
         return true;
     }
-    
+
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
         // 请求完成后清理上下文
